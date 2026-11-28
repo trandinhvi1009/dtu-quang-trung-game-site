@@ -64,7 +64,7 @@
         </div>
 
         <div class="start-bottom">
-          <p class="start-footnote"><span class="start-footnote-label">ĐIỀU KHIỂN</span><span><kbd>WASD</kbd> DI CHUYỂN</span><i>·</i><span><kbd>MOUSE</kbd> QUAN SÁT</span><i>·</i><span><kbd>E</kbd> TƯƠNG TÁC</span><i>·</i><span><kbd>SPACE</kbd> NHẢY</span><i>·</i><span><kbd>V</kbd> ĐỔI GÓC NHÌN</span></p>
+          <p class="start-footnote"><span class="start-footnote-label">ĐIỀU KHIỂN</span><span><kbd data-key-hint="movement">W / A / S / D</kbd> DI CHUYỂN</span><i>·</i><span><kbd>MOUSE</kbd> QUAN SÁT</span><i>·</i><span><kbd data-key-hint="interact">E</kbd> TƯƠNG TÁC</span><i>·</i><span><kbd data-key-hint="jump">SPACE</kbd> NHẢY</span><i>·</i><span><kbd data-key-hint="camera">V</kbd> ĐỔI GÓC NHÌN</span></p>
           <div class="start-location">
             <span class="location-dot"></span>
             <span>16.0747° N&nbsp; 108.2228° E</span>
@@ -88,9 +88,9 @@
         </div>
         <div class="hud-wallet"><span class="wallet-symbol">₫</span><strong id="money-value">0</strong><small>VND</small></div>
         <nav class="hud-actions" aria-label="Bảng điều khiển">
-          <button class="icon-button" data-panel="missions" title="Nhiệm vụ (J)"><span>☷</span><small>NHIỆM VỤ</small></button>
-          <button class="icon-button" data-panel="shop" title="Cửa hàng (B)"><span>▣</span><small>CỬA HÀNG</small></button>
-          <button class="icon-button" data-panel="inventory" title="Tủ đồ (I)"><span>◈</span><small>TỦ ĐỒ</small></button>
+          <button class="icon-button" data-panel="missions" data-hotkey="missions" title="Nhiệm vụ (J)"><span>☷</span><small>NHIỆM VỤ</small></button>
+          <button class="icon-button" data-panel="shop" data-hotkey="shop" title="Cửa hàng (B)"><span>▣</span><small>CỬA HÀNG</small></button>
+          <button class="icon-button" data-panel="inventory" data-hotkey="inventory" title="Tủ đồ (I)"><span>◈</span><small>TỦ ĐỒ</small></button>
           <button id="camera-button" class="camera-button" title="Đổi góc nhìn (V)"><span>◉</span><span id="camera-label">GÓC NHÌN 1</span></button>
           <button id="settings-button" class="icon-button settings-button" title="Cài đặt"><span aria-hidden="true">⚙</span><small>CÀI ĐẶT</small></button>
         </nav>
@@ -129,7 +129,7 @@
       </aside>
 
       <div class="scene-caption"><span class="caption-line"></span><span>ĐẠI HỌC DUY TÂN · CƠ SỞ QUANG TRUNG</span></div>
-      <div class="controls-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DI CHUYỂN <span>·</span> <kbd>SHIFT</kbd> CHẠY <span>·</span> <kbd>SPACE</kbd> NHẢY <span>·</span> <kbd>E</kbd> TƯƠNG TÁC <span>·</span> <kbd>V</kbd> GÓC NHÌN</div>
+      <div class="controls-hint"><kbd data-key-hint="movement">W / A / S / D</kbd> DI CHUYỂN <span>·</span> <kbd data-key-hint="sprint">SHIFT</kbd> CHẠY <span>·</span> <kbd data-key-hint="jump">SPACE</kbd> NHẢY <span>·</span> <kbd data-key-hint="interact">E</kbd> TƯƠNG TÁC <span>·</span> <kbd data-key-hint="camera">V</kbd> GÓC NHÌN</div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div id="loading-error" class="loading-error" role="status"></div>
 
@@ -140,7 +140,7 @@
           <button data-move="back" aria-label="Lùi">▼</button>
           <button data-move="right" aria-label="Phải">▶</button>
         </div>
-        <button id="touch-interact" class="touch-interact">TƯƠNG TÁC<br><kbd>E</kbd></button>
+        <button id="touch-interact" class="touch-interact">TƯƠNG TÁC<br><kbd data-key-hint="interact">E</kbd></button>
       </div>
 
       <div id="panel-backdrop" class="panel-backdrop"></div>

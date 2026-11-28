@@ -32,13 +32,14 @@ Nếu cổng 8080 đang được dùng, dừng ứng dụng đang dùng cổng �
 
 ## Điều khiển
 
-- `W A S D`: di chuyển; giữ `Shift` để chạy.
+- `W A S D` hoặc các phím mũi tên: di chuyển; giữ `Shift` để chạy.
 - Chuột: quan sát; bấm vào cảnh để khóa chuột, `Esc` để mở khóa.
 - `E`: kiểm tra thẻ, căn xe vào ô, xác nhận thẻ ra cổng, hoặc ngồi/đứng dậy tại ghế gỗ tùy vị trí.
 - `V`: chuyển góc nhìn thứ nhất/thứ ba.
 - Góc nhìn thứ ba lùi xa hơn để quan sát khu vực; sơ đồ góc phải hiển thị toàn khuôn viên.
 - `J`, `B`, `I`: mở nhiệm vụ, cửa hàng và tủ đồ.
 - Nút **Bắt đầu tan học** trong bảng nhiệm vụ gọi sinh viên đã gửi xe ra lấy xe.
+- Mở **Cài đặt → Phím di chuyển** để xem hoặc gán lại phím. Nhấn vào phím muốn đổi, rồi nhấn phím mới; nhấn `Esc` để hủy. Lựa chọn được lưu riêng trên trình duyệt đang chơi.
 
 Tiến trình, tiền và vật phẩm được lưu cục bộ trong trình duyệt.
 

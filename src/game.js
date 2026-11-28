@@ -4,6 +4,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
 const $ = (selector) => document.querySelector(selector);
 const SAVE_KEY = "dtu-quang-trung-save";
+const KEY_BINDINGS_KEY = `${SAVE_KEY}-key-bindings`;
 const sceneRoot = $("#scene-root");
 const startScreen = $("#start-screen");
 const startButton = $("#start-button");
@@ -71,6 +72,144 @@ const defaultSave = {
   employees: 0,
 };
 
+const KEY_BINDING_SECTIONS = [
+  {
+    title: "DI CHUYỂN",
+    actions: [
+      { id: "forward", label: "Tiến lên" },
+      { id: "back", label: "Lùi lại" },
+      { id: "left", label: "Sang trái" },
+      { id: "right", label: "Sang phải" },
+    ],
+  },
+  {
+    title: "THAO TÁC",
+    actions: [
+      { id: "sprint", label: "Chạy nhanh" },
+      { id: "jump", label: "Nhảy" },
+      { id: "interact", label: "Tương tác" },
+      { id: "camera", label: "Đổi góc nhìn" },
+      { id: "missions", label: "Mở nhiệm vụ" },
+      { id: "shop", label: "Mở cửa hàng" },
+      { id: "inventory", label: "Mở tủ đồ" },
+    ],
+  },
+];
+
+const KEY_BINDING_ACTIONS = KEY_BINDING_SECTIONS.flatMap((section) => section.actions);
+
+const DEFAULT_KEY_BINDINGS = {
+  forward: ["KeyW", "ArrowUp"],
+  back: ["KeyS", "ArrowDown"],
+  left: ["KeyA", "ArrowLeft"],
+  right: ["KeyD", "ArrowRight"],
+  sprint: ["ShiftLeft", "ShiftRight"],
+  jump: ["Space"],
+  interact: ["KeyE"],
+  camera: ["KeyV"],
+  missions: ["KeyJ"],
+  shop: ["KeyB"],
+  inventory: ["KeyI"],
+};
+
+const KEY_CODE_LABELS = {
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Space: "SPACE",
+  ShiftLeft: "SHIFT",
+  ShiftRight: "SHIFT",
+  Backquote: "`",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+};
+
+function defaultKeyBindings() {
+  return Object.fromEntries(Object.entries(DEFAULT_KEY_BINDINGS).map(([action, codes]) => [action, [...codes]]));
+}
+
+function isRebindableKeyCode(code) {
+  return /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|ShiftLeft|ShiftRight|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Numpad([0-9]|Add|Subtract|Multiply|Divide|Decimal))$/.test(code);
+}
+
+function readKeyBindings() {
+  try {
+    const raw = localStorage.getItem(KEY_BINDINGS_KEY);
+    if (!raw) return defaultKeyBindings();
+    const loaded = JSON.parse(raw);
+    if (!loaded || typeof loaded !== "object" || Array.isArray(loaded)) {
+      throw new TypeError("Dữ liệu phím điều khiển không đúng định dạng.");
+    }
+
+    const bindings = {};
+    const assignedCodes = new Set();
+    for (const { id } of KEY_BINDING_ACTIONS) {
+      const codes = loaded[id];
+      if (!Array.isArray(codes) || codes.length < 1 || codes.length > 2
+        || new Set(codes).size !== codes.length
+        || codes.some((code) => typeof code !== "string" || !isRebindableKeyCode(code))
+        || (id !== "sprint" && codes.some((code) => code === "ShiftLeft" || code === "ShiftRight"))
+        || codes.some((code) => assignedCodes.has(code))) {
+        return defaultKeyBindings();
+      }
+      bindings[id] = [...codes];
+      codes.forEach((code) => assignedCodes.add(code));
+    }
+    return bindings;
+  } catch (error) {
+    console.warn("Không thể đọc phím điều khiển đã lưu; dùng phím mặc định.", error);
+    return defaultKeyBindings();
+  }
+}
+
+let keyBindings = readKeyBindings();
+
+function formatKeyCode(code) {
+  if (KEY_CODE_LABELS[code]) return KEY_CODE_LABELS[code];
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (code.startsWith("Numpad")) return `NUM ${code.slice(6)}`;
+  return code;
+}
+
+function getKeyBindingLabel(actionId) {
+  return [...new Set(keyBindings[actionId].map(formatKeyCode))].join(" / ");
+}
+
+function saveKeyBindings() {
+  try {
+    localStorage.setItem(KEY_BINDINGS_KEY, JSON.stringify(keyBindings));
+    return true;
+  } catch (error) {
+    console.error("Không thể lưu phím điều khiển.", error);
+    return false;
+  }
+}
+
+function updateKeyHintLabels() {
+  document.querySelectorAll("[data-key-hint]").forEach((element) => {
+    const actionId = element.dataset.keyHint;
+    const label = actionId === "movement"
+      ? ["forward", "left", "back", "right"].map((id) => formatKeyCode(keyBindings[id][0])).join(" / ")
+      : getKeyBindingLabel(actionId);
+    element.textContent = label;
+  });
+  document.querySelectorAll("[data-hotkey]").forEach((button) => {
+    const actionId = button.dataset.hotkey;
+    const label = { missions: "Nhiệm vụ", shop: "Cửa hàng", inventory: "Tủ đồ" }[actionId];
+    if (label) button.title = `${label} (${getKeyBindingLabel(actionId)})`;
+  });
+}
+
 function readSave() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -136,6 +275,7 @@ let seatedGear;
 let pointerLocked = false;
 let running = false;
 let currentPanel = "";
+let pendingKeyBinding = "";
 let sitting = false;
 let activeBench = null;
 let toastTimer = 0;
@@ -150,6 +290,7 @@ let nextStudentId = 1;
 let nextBikeSlot = 0;
 let assetWarningCount = 0;
 const pressedKeys = new Set();
+const capturedKeyCodes = new Set();
 const touchKeys = new Set();
 const students = [];
 const employees = [];
@@ -327,13 +468,26 @@ function renderPanel(kind) {
   $("#panel-title").textContent = selected[1];
   $("#panel-currency").textContent = `₫ ${moneyText(save.money)}`;
   $("#panel-tabs").hidden = kind === "settings";
-  $("#panel-footer-label").textContent = kind === "settings" ? "CÀI ĐẶT SẼ ĐƯỢC MỞ RỘNG" : "TIẾN TRÌNH ĐƯỢC LƯU TỰ ĐỘNG";
+  $("#panel-footer-label").textContent = kind === "settings" ? "PHÍM ĐƯỢC LƯU TỰ ĐỘNG" : "TIẾN TRÌNH ĐƯỢC LƯU TỰ ĐỘNG";
   $("#panel-tabs").querySelectorAll("[data-panel-tab]").forEach((tab) => tab.classList.toggle("is-active", tab.dataset.panelTab === kind));
   if (kind === "shop") content.innerHTML = renderShop();
   else if (kind === "inventory") content.innerHTML = renderInventory();
   else if (kind === "settings") renderSettings();
   else content.innerHTML = `${missions.map(missionMarkup).join("")}<button class="button button-quiet" data-action="call-students">☀ &nbsp; BẮT ĐẦU TAN HỌC · GỌI SINH VIÊN LẤY XE</button>
-    <p class="section-label" style="margin-top:17px">NHỊP CA TRỰC</p><div class="staff-status"><strong>Cổng trước · hai làn riêng</strong><p>Làn trái dành cho sinh viên vào trường. Làn phải dành cho sinh viên dắt xe ra cổng sau giờ học. Đi bộ đến gần và nhấn E để xử lý từng lượt.</p></div>`;
+    <p class="section-label" style="margin-top:17px">NHỊP CA TRỰC</p><div class="staff-status"><strong>Cổng trước · hai làn riêng</strong><p>Làn trái dành cho sinh viên vào trường. Làn phải dành cho sinh viên dắt xe ra cổng sau giờ học. Đi bộ đến gần và nhấn ${getKeyBindingLabel("interact")} để xử lý từng lượt.</p></div>`;
+}
+
+function renderKeyBindingSection(section) {
+  return `<section class="keybind-section">
+    <p class="section-label">${section.title}</p>
+    ${section.actions.map(({ id, label }) => {
+      const listening = pendingKeyBinding === id;
+      return `<div class="keybind-row">
+        <span>${label}</span>
+        <button type="button" class="keybind-button${listening ? " is-listening" : ""}" data-action="rebind-key" data-key-action="${id}" aria-label="Đổi phím ${label}; hiện tại ${getKeyBindingLabel(id)}">${listening ? "NHẤN PHÍM…" : getKeyBindingLabel(id)}</button>
+      </div>`;
+    }).join("")}
+  </section>`;
 }
 
 function renderSettings(confirmingReset = false) {
@@ -350,16 +504,63 @@ function renderSettings(confirmingReset = false) {
     </div>`;
     return;
   }
-  content.innerHTML = `<article class="settings-card">
-    <div class="settings-icon">⚙</div>
-    <div class="settings-copy"><strong>Tùy chỉnh trò chơi</strong>
-      <p>Các tùy chọn khác sẽ được bổ sung tại đây trong những bản cập nhật sau.</p></div>
-  </article>
+  const pendingAction = KEY_BINDING_ACTIONS.find(({ id }) => id === pendingKeyBinding);
+  content.innerHTML = `<section class="settings-keybindings">
+    <div class="keybind-intro">
+      <strong>Phím di chuyển</strong>
+      <p>Chọn một phím để đổi, sau đó nhấn phím mới. Mỗi phím chỉ gán cho một chức năng; nhấn Esc để hủy.</p>
+    </div>
+    ${KEY_BINDING_SECTIONS.map(renderKeyBindingSection).join("")}
+    ${pendingAction ? `<p class="keybind-capture-hint" role="status">Đang chờ phím cho “${pendingAction.label}”. Nhấn Esc để hủy.</p>` : ""}
+    <button type="button" class="keybind-reset" data-action="reset-keybindings">KHÔI PHỤC PHÍM MẶC ĐỊNH</button>
+  </section>
   <article class="settings-card settings-card-danger">
     <div class="settings-copy"><strong>Chơi lại từ đầu</strong>
       <p>Đặt lại cấp độ, kinh nghiệm, tiền, nhiệm vụ, nhân viên và vật phẩm về trạng thái ban đầu.</p></div>
     <button class="button button-danger" data-action="reset-progress">ĐẶT LẠI TIẾN TRÌNH</button>
-  </article>`;
+  </article>
+  `;
+}
+
+function captureKeyBinding(event) {
+  if (event.code === "Escape") {
+    pendingKeyBinding = "";
+    renderSettings();
+    showToast("Đã hủy đổi phím.");
+    return;
+  }
+  if (!isRebindableKeyCode(event.code)) {
+    showToast("Phím này dành riêng cho trình duyệt. Hãy chọn phím khác.", "warn");
+    return;
+  }
+  if ((event.code === "ShiftLeft" || event.code === "ShiftRight") && pendingKeyBinding !== "sprint") {
+    showToast("Phím Shift chỉ có thể gán cho chức năng chạy nhanh.", "warn");
+    return;
+  }
+  const conflict = KEY_BINDING_ACTIONS.find(({ id }) => id !== pendingKeyBinding && keyBindings[id].includes(event.code));
+  if (conflict) {
+    showToast(`${formatKeyCode(event.code)} đang được dùng cho chức năng “${conflict.label}”.`, "warn");
+    return;
+  }
+
+  const actionId = pendingKeyBinding;
+  keyBindings[actionId] = [event.code];
+  pendingKeyBinding = "";
+  const saved = saveKeyBindings();
+  updateKeyHintLabels();
+  renderSettings();
+  showToast(saved
+    ? `Đã đổi phím ${KEY_BINDING_ACTIONS.find(({ id }) => id === actionId).label} thành ${formatKeyCode(event.code)}.`
+    : "Đã đổi phím trong phiên này nhưng không lưu được cài đặt.", saved ? undefined : "warn");
+}
+
+function resetKeyBindings() {
+  pendingKeyBinding = "";
+  keyBindings = defaultKeyBindings();
+  const saved = saveKeyBindings();
+  updateKeyHintLabels();
+  renderSettings();
+  showToast(saved ? "Đã khôi phục phím điều khiển mặc định." : "Đã khôi phục phím cho phiên này nhưng không lưu được cài đặt.", saved ? undefined : "warn");
 }
 
 function resetProgress() {
@@ -1495,7 +1696,7 @@ function sitOnBench(bench) {
   seatedVisual.position.copy(player.position);
   seatedVisual.rotation.y = bench.rotation;
   cameraUpdate();
-  showToast("Bạn đang ngồi nghỉ trên ghế gỗ. Nhấn E để đứng dậy.");
+  showToast(`Bạn đang ngồi nghỉ trên ghế gỗ. Nhấn ${getKeyBindingLabel("interact")} để đứng dậy.`);
 }
 
 function standFromBench() {
@@ -1518,7 +1719,7 @@ function updateInteractionUI() {
     return;
   }
   if (sitting) {
-    prompt.innerHTML = "<kbd>E</kbd> đứng dậy";
+    prompt.innerHTML = `<kbd>${getKeyBindingLabel("interact")}</kbd> đứng dậy`;
     prompt.classList.add("is-visible");
     card.classList.remove("is-visible");
     return;
@@ -1527,12 +1728,12 @@ function updateInteractionUI() {
   if (!target) {
     const nearbyBench = getNearbyBench();
     if (nearbyBench) {
-      prompt.innerHTML = "<kbd>E</kbd> ngồi nghỉ trên ghế gỗ";
+      prompt.innerHTML = `<kbd>${getKeyBindingLabel("interact")}</kbd> ngồi nghỉ trên ghế gỗ`;
       prompt.classList.add("is-visible");
       $("#target-avatar").textContent = "GH";
       $("#target-type").textContent = "GHẾ GỖ · KHU NGHỈ";
       $("#target-name").textContent = "Ghế sân trường";
-      $("#target-id").textContent = "Nhấn E để ngồi nghỉ";
+      $("#target-id").textContent = `Nhấn ${getKeyBindingLabel("interact")} để ngồi nghỉ`;
       $("#target-distance").textContent = `${nearbyBench.distance.toFixed(1)}m`;
       card.classList.add("is-visible");
       return;
@@ -1555,7 +1756,7 @@ function updateInteractionUI() {
     action = "xác nhận thẻ ra cổng";
     type = "SINH VIÊN · LÀN RA";
   }
-  prompt.innerHTML = `<kbd>E</kbd> ${action}`;
+  prompt.innerHTML = `<kbd>${getKeyBindingLabel("interact")}</kbd> ${action}`;
   prompt.classList.add("is-visible");
   $("#target-type").textContent = type;
   $("#target-name").textContent = actor.name;
@@ -1578,7 +1779,7 @@ function interact() {
       sitOnBench(nearbyBench.bench);
       return;
     }
-    showToast("Đi gần sinh viên hoặc xe cần xử lý rồi nhấn E.", "warn");
+    showToast(`Đi gần sinh viên hoặc xe cần xử lý rồi nhấn ${getKeyBindingLabel("interact")}.`, "warn");
     return;
   }
   const { actor } = target;
@@ -1644,6 +1845,10 @@ function handlePanelAction(event) {
   else if (itemAction === "equip") equipItem(button.dataset.itemId);
   else if (itemAction === "hire") hireEmployee();
   else if (button.dataset.action === "call-students") startStudentDeparture();
+  else if (button.dataset.action === "rebind-key" && KEY_BINDING_ACTIONS.some(({ id }) => id === button.dataset.keyAction)) {
+    pendingKeyBinding = button.dataset.keyAction;
+    renderSettings();
+  } else if (button.dataset.action === "reset-keybindings") resetKeyBindings();
   else if (button.dataset.action === "reset-progress") renderSettings(true);
   else if (button.dataset.action === "confirm-reset-progress") resetProgress();
   else if (button.dataset.action === "cancel-reset-progress") renderSettings();
@@ -1763,7 +1968,7 @@ function setCameraMode(value = !thirdPerson) {
     camera.updateProjectionMatrix();
   }
   $("#camera-label").textContent = `GÓC NHÌN ${thirdPerson ? "3" : "1"}`;
-  $("#camera-button").title = `Đổi sang góc nhìn thứ ${thirdPerson ? "nhất" : "ba"} (V)`;
+  $("#camera-button").title = `Đổi sang góc nhìn thứ ${thirdPerson ? "nhất" : "ba"} (${getKeyBindingLabel("camera")})`;
   if (camera) cameraUpdate();
 }
 
@@ -1782,10 +1987,10 @@ function updatePlayer(delta) {
     jumpVelocity -= 18 * delta;
     if (player.position.y === 0) jumpVelocity = 0;
   }
-  const forward = pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp") || touchKeys.has("forward");
-  const back = pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown") || touchKeys.has("back");
-  const left = pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft") || touchKeys.has("left");
-  const right = pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight") || touchKeys.has("right");
+  const forward = keyBindings.forward.some((code) => pressedKeys.has(code)) || touchKeys.has("forward");
+  const back = keyBindings.back.some((code) => pressedKeys.has(code)) || touchKeys.has("back");
+  const left = keyBindings.left.some((code) => pressedKeys.has(code)) || touchKeys.has("left");
+  const right = keyBindings.right.some((code) => pressedKeys.has(code)) || touchKeys.has("right");
   const forwardAxis = Number(forward) - Number(back);
   const sideAxis = Number(right) - Number(left);
   desiredDirection.set(
@@ -1795,7 +2000,7 @@ function updatePlayer(delta) {
   );
   if (desiredDirection.lengthSq() > 0) {
     desiredDirection.normalize();
-    const runningFast = pressedKeys.has("ShiftLeft") || pressedKeys.has("ShiftRight");
+    const runningFast = keyBindings.sprint.some((code) => pressedKeys.has(code));
     const distance = (runningFast ? 7.1 : 4.25) * delta;
     const stepX = desiredDirection.x * distance;
     const stepZ = desiredDirection.z * distance;
@@ -1945,22 +2150,40 @@ function configureControls() {
     pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.0019, -0.53, 0.5);
   });
   window.addEventListener("keydown", (event) => {
+    if (capturedKeyCodes.has(event.code)) {
+      event.preventDefault();
+      return;
+    }
+    if (pendingKeyBinding) {
+      event.preventDefault();
+      event.stopPropagation();
+      capturedKeyCodes.add(event.code);
+      pressedKeys.delete(event.code);
+      if (!event.repeat) captureKeyBinding(event);
+      return;
+    }
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
     pressedKeys.add(event.code);
     if (event.repeat) return;
-    if (event.code === "Space") {
+    if (keyBindings.jump.includes(event.code)) {
       if (running && !currentPanel && !sitting && player && player.position.y === 0) jumpVelocity = 6.4;
       return;
     }
-    if (event.code === "KeyE") interact();
-    if (event.code === "KeyV") setCameraMode();
-    if (event.code === "KeyJ") openPanel("missions");
-    if (event.code === "KeyB") openPanel("shop");
-    if (event.code === "KeyI") openPanel("inventory");
+    if (keyBindings.interact.includes(event.code)) interact();
+    if (keyBindings.camera.includes(event.code)) setCameraMode();
+    if (keyBindings.missions.includes(event.code)) openPanel("missions");
+    if (keyBindings.shop.includes(event.code)) openPanel("shop");
+    if (keyBindings.inventory.includes(event.code)) openPanel("inventory");
     if (event.code === "Escape" && currentPanel) closePanel();
   });
-  window.addEventListener("keyup", (event) => pressedKeys.delete(event.code));
-  window.addEventListener("blur", () => pressedKeys.clear());
+  window.addEventListener("keyup", (event) => {
+    pressedKeys.delete(event.code);
+    capturedKeyCodes.delete(event.code);
+  });
+  window.addEventListener("blur", () => {
+    pressedKeys.clear();
+    capturedKeyCodes.clear();
+  });
   window.addEventListener("resize", resize);
   $("#camera-button").addEventListener("click", () => setCameraMode());
   $("#settings-button").addEventListener("click", () => openPanel("settings"));
@@ -2001,6 +2224,7 @@ function configureControls() {
     button.addEventListener("pointerdown", (event) => { event.preventDefault(); touchKeys.add(key); });
     ["pointerup", "pointercancel", "pointerleave"].forEach((eventName) => button.addEventListener(eventName, () => touchKeys.delete(key)));
   });
+  updateKeyHintLabels();
 }
 
 async function loadCharacterAssets() {
