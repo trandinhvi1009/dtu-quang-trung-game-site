@@ -1039,14 +1039,27 @@ function buildFrontGate() {
   addSign(scene, "CỔNG VÀO", "ENTRY  ·  SINH VIÊN", 4.3, [WORLD.entryLaneX, 4.05, WORLD.entryGateZ - 0.27], "#173a36");
   addSign(scene, "CỔNG RA", "EXIT  ·  TAN HỌC", 4.3, [WORLD.exitLaneX, 4.05, WORLD.entryGateZ - 0.27], "#443a30");
 
-  // Low side rails leave the marked entrance and exit lanes open.
+  // Keep the side rails clear of the parking shelter entrance.
   for (const side of [-1, 1]) {
     const rail = makeMaterial(side < 0 ? 0x42624f : 0x5d5547, 0.68, 0.2);
-    for (let index = 0; index < 9; index += 1) {
-      const z = -17 + index * 4.6;
+    const startZ = -17;
+    const spacing = 4.6;
+    const fullEndZ = startZ + spacing * 8;
+    const endZ = side > 0
+      ? Math.min(fullEndZ, WORLD.parkingZ - WORLD.parkingDepth / 2 - 1.7)
+      : fullEndZ;
+    const postPositions = [];
+    for (let z = startZ; z < endZ; z += spacing) postPositions.push(z);
+    postPositions.push(endZ);
+
+    for (let index = 0; index < postPositions.length; index += 1) {
+      const z = postPositions[index];
       const x = side * 13.6;
       makeBox(scene, 0.14, 1.1, 0.15, charcoal, [x, 0.55, z], false, true);
-      if (index < 8) makeBox(scene, 0.15, 0.14, 4.6, rail, [x, 0.88, z + 2.3], false, true);
+      if (index < postPositions.length - 1) {
+        const nextZ = postPositions[index + 1];
+        makeBox(scene, 0.15, 0.14, nextZ - z, rail, [x, 0.88, (z + nextZ) / 2], false, true);
+      }
     }
   }
 
@@ -1234,7 +1247,6 @@ function buildLandscaping() {
   for (const [x, z, scale] of [
     [-17, -2, 1.25], [17, -4, 1.2], [-19, 15, 1.3], [29, 0, 1.1], [-29, 5, 1.2],
     [-23, 38, 1.5], [23, 38, 1.5], [-34, 19, 1.3], [34, 21, 1.25], [-34, -12, 1.1], [34, -9, 1.2],
-    [-26, -28, 1.1], [26, -28, 1.3],
     [-29, -4, 1.05], [29, -2, 1.12], [-28, 26, 1.12], [28, 29, 1.08],
   ]) createTree(x, z, scale);
 
