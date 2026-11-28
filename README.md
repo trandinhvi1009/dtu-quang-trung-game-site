@@ -34,6 +34,7 @@ Nếu cổng 8080 đang được dùng, dừng ứng dụng đang dùng cổng �
 
 - `W A S D` hoặc các phím mũi tên: di chuyển; giữ `Shift` để chạy.
 - Chuột: quan sát; bấm vào cảnh để khóa chuột, `Esc` để mở khóa.
+- `Space`: nhảy qua chướng ngại vật thấp, hẹp; vật thể cao hoặc quá rộng vẫn chặn đường.
 - `E`: kiểm tra thẻ, căn xe vào ô, xác nhận thẻ ra cổng, hoặc ngồi/đứng dậy tại ghế gỗ tùy vị trí.
 - `V`: chuyển góc nhìn thứ nhất/thứ ba.
 - Góc nhìn thứ ba lùi xa hơn để quan sát khu vực; sơ đồ góc phải hiển thị toàn khuôn viên.

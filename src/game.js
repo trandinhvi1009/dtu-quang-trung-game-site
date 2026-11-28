@@ -27,6 +27,9 @@ const WORLD = {
 };
 
 const MAP_BOUNDS = { minX: -37, maxX: 37, minZ: -38, maxZ: 58 };
+const MAX_JUMPABLE_OBSTACLE_HEIGHT = 0.85;
+const MAX_JUMPABLE_OBSTACLE_WIDTH = 1.45;
+const MAX_JUMPABLE_OBSTACLE_SPAN = 5.5;
 
 const ranks = [
   "BẢO VỆ TẬP SỰ",
@@ -627,8 +630,16 @@ function disposeObjectResources(root) {
   });
 }
 
-function addPlayerCircleCollider(x, z, radius) {
-  playerColliders.push({ kind: "circle", x, z, radius });
+function addPlayerCircleCollider(x, z, radius, maxY) {
+  playerColliders.push({
+    kind: "circle",
+    x,
+    z,
+    radius,
+    minY: 0,
+    maxY,
+    jumpable: maxY <= MAX_JUMPABLE_OBSTACLE_HEIGHT && radius * 2 <= MAX_JUMPABLE_OBSTACLE_WIDTH,
+  });
 }
 
 function buildPlayerColliders() {
@@ -636,33 +647,65 @@ function buildPlayerColliders() {
   for (const object of blockingObjects) {
     const bounds = new THREE.Box3().setFromObject(object);
     if (!bounds.isEmpty()) {
+      const width = bounds.max.x - bounds.min.x;
+      const depth = bounds.max.z - bounds.min.z;
       playerColliders.push({
         kind: "box",
         minX: bounds.min.x,
         maxX: bounds.max.x,
+        minY: bounds.min.y,
+        maxY: bounds.max.y,
         minZ: bounds.min.z,
         maxZ: bounds.max.z,
+        jumpable: bounds.min.y <= 0.15
+          && bounds.max.y <= MAX_JUMPABLE_OBSTACLE_HEIGHT
+          && Math.min(width, depth) <= MAX_JUMPABLE_OBSTACLE_WIDTH
+          && Math.max(width, depth) <= MAX_JUMPABLE_OBSTACLE_SPAN,
       });
     }
   }
 }
 
-function canPlayerOccupy(x, z) {
+function overlapsPlayerCollider(x, z, collider) {
+  if (collider.kind === "circle") {
+    const combinedRadius = playerRadius + collider.radius;
+    const dx = x - collider.x;
+    const dz = z - collider.z;
+    return dx * dx + dz * dz < combinedRadius * combinedRadius;
+  }
+  const closestX = THREE.MathUtils.clamp(x, collider.minX, collider.maxX);
+  const closestZ = THREE.MathUtils.clamp(z, collider.minZ, collider.maxZ);
+  const dx = x - closestX;
+  const dz = z - closestZ;
+  return dx * dx + dz * dz < playerRadius * playerRadius;
+}
+
+function containsPlayerCenter(x, z, collider) {
+  if (collider.kind === "circle") {
+    const dx = x - collider.x;
+    const dz = z - collider.z;
+    return dx * dx + dz * dz <= collider.radius * collider.radius;
+  }
+  return x >= collider.minX && x <= collider.maxX && z >= collider.minZ && z <= collider.maxZ;
+}
+
+function canPlayerOccupy(x, z, playerY = 0) {
   for (const collider of playerColliders) {
-    if (collider.kind === "circle") {
-      const combinedRadius = playerRadius + collider.radius;
-      const dx = x - collider.x;
-      const dz = z - collider.z;
-      if (dx * dx + dz * dz < combinedRadius * combinedRadius) return false;
-      continue;
-    }
-    const closestX = THREE.MathUtils.clamp(x, collider.minX, collider.maxX);
-    const closestZ = THREE.MathUtils.clamp(z, collider.minZ, collider.maxZ);
-    const dx = x - closestX;
-    const dz = z - closestZ;
-    if (dx * dx + dz * dz < playerRadius * playerRadius) return false;
+    if (!overlapsPlayerCollider(x, z, collider)) continue;
+    if (collider.jumpable && playerY >= collider.maxY - 0.02) continue;
+    return false;
   }
   return true;
+}
+
+function getPlayerSupportHeight(x, z) {
+  let supportHeight = 0;
+  for (const collider of playerColliders) {
+    if (collider.jumpable && containsPlayerCenter(x, z, collider)) {
+      supportHeight = Math.max(supportHeight, collider.maxY);
+    }
+  }
+  return supportHeight;
 }
 
 function makeCylinder(parent, top, bottom, height, material, position, segments = 16) {
@@ -1164,7 +1207,7 @@ function createTree(x, z, scale = 1) {
   tree.position.set(x, 0, z);
   tree.scale.setScalar(scale);
   scene.add(tree);
-  addPlayerCircleCollider(x, z, 0.42 * scale);
+  addPlayerCircleCollider(x, z, 0.42 * scale, 4.8 * scale);
 }
 
 function buildLandscaping() {
@@ -1247,7 +1290,7 @@ function buildCampusDetails() {
   const pole = makeMaterial(0x56635d, 0.46, 0.45);
   for (const [x, z] of [[-24, -13], [24, -13], [-25, 19], [25, 20], [-13, 32], [13, 32]]) {
     makeCylinder(scene, 0.055, 0.07, 6.2, pole, [x, 3.1, z], 10);
-    addPlayerCircleCollider(x, z, 0.14);
+    addPlayerCircleCollider(x, z, 0.14, 6.3);
     const head = makeBox(scene, 0.6, 0.13, 0.26, white, [x, 6.15, z], false);
     head.rotation.z = -0.1;
   }
@@ -1982,10 +2025,14 @@ function resize() {
 
 function updatePlayer(delta) {
   if (!running || currentPanel || sitting || !player) return;
-  if (jumpVelocity !== 0 || player.position.y > 0) {
-    player.position.y = Math.max(0, player.position.y + jumpVelocity * delta);
+  const supportHeight = getPlayerSupportHeight(player.position.x, player.position.z);
+  if (jumpVelocity !== 0 || player.position.y > supportHeight) {
+    player.position.y = Math.max(supportHeight, player.position.y + jumpVelocity * delta);
     jumpVelocity -= 18 * delta;
-    if (player.position.y === 0) jumpVelocity = 0;
+    if (player.position.y <= supportHeight) {
+      player.position.y = supportHeight;
+      jumpVelocity = 0;
+    }
   }
   const forward = keyBindings.forward.some((code) => pressedKeys.has(code)) || touchKeys.has("forward");
   const back = keyBindings.back.some((code) => pressedKeys.has(code)) || touchKeys.has("back");
@@ -2008,8 +2055,8 @@ function updatePlayer(delta) {
     const nextZ = THREE.MathUtils.clamp(player.position.z + stepZ, MAP_BOUNDS.minZ, 44);
     let resolvedX = player.position.x;
     let resolvedZ = player.position.z;
-    if (canPlayerOccupy(nextX, resolvedZ)) resolvedX = nextX;
-    if (canPlayerOccupy(resolvedX, nextZ)) resolvedZ = nextZ;
+    if (canPlayerOccupy(nextX, resolvedZ, player.position.y)) resolvedX = nextX;
+    if (canPlayerOccupy(resolvedX, nextZ, player.position.y)) resolvedZ = nextZ;
     player.position.set(resolvedX, player.position.y, resolvedZ);
     playerVisual.setMotion(runningFast ? "run" : "walk");
     playerVisual.root.rotation.y = Math.PI - yaw;
@@ -2166,7 +2213,8 @@ function configureControls() {
     pressedKeys.add(event.code);
     if (event.repeat) return;
     if (keyBindings.jump.includes(event.code)) {
-      if (running && !currentPanel && !sitting && player && player.position.y === 0) jumpVelocity = 6.4;
+      if (running && !currentPanel && !sitting && player && jumpVelocity === 0
+        && Math.abs(player.position.y - getPlayerSupportHeight(player.position.x, player.position.z)) < 0.03) jumpVelocity = 6.4;
       return;
     }
     if (keyBindings.interact.includes(event.code)) interact();
