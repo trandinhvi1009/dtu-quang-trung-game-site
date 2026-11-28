@@ -803,35 +803,13 @@ function makeCampusNameTexture() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return texture;
-}
-
-function makeCampusEmblemTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const context = canvas.getContext("2d");
-  context.strokeStyle = "#443d33";
-  context.lineWidth = 10;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  context.strokeRect(24, 24, 208, 208);
-  context.lineWidth = 6;
-  context.strokeRect(38, 38, 180, 180);
-  context.lineWidth = 13;
-  context.beginPath();
-  context.moveTo(68, 188);
-  context.bezierCurveTo(67, 151, 92, 123, 126, 128);
-  context.bezierCurveTo(158, 133, 188, 108, 188, 68);
-  context.moveTo(68, 68);
-  context.bezierCurveTo(68, 105, 94, 132, 128, 128);
-  context.bezierCurveTo(161, 124, 188, 150, 188, 188);
-  context.stroke();
-  context.beginPath();
-  context.arc(128, 128, 18, 0, Math.PI * 2);
-  context.stroke();
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const logo = new Image();
+  logo.onload = () => {
+    context.drawImage(logo, 66, 23, 220, 194);
+    texture.needsUpdate = true;
+  };
+  logo.onerror = () => console.error("Không tải được logo Đại học Duy Tân.", logo.src);
+  logo.src = new URL("../assets/dtu-logo.png", import.meta.url).href;
   return texture;
 }
 
@@ -878,28 +856,21 @@ function buildStonePerimeter() {
 
 function buildCampusNameWall() {
   const stone = makeMaterial(0xc8bc9e, 0.9);
-  const trim = makeMaterial(0xd8ceb7, 0.82);
-  const dark = makeMaterial(0x413b32, 0.64, 0.24);
   makeBox(scene, 18, 4.4, 1, stone, [-26, 2.2, -21], true, true);
-  const name = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.7, 2.94),
-    new THREE.MeshStandardMaterial({ map: makeCampusNameTexture(), roughness: 0.82, side: THREE.DoubleSide }),
-  );
-  name.position.set(-25.4, 2.2, -21.53);
-  name.rotation.y = Math.PI;
-  scene.add(name);
-  makeBox(scene, 2.3, 2.3, 0.16, dark, [-33.25, 2.2, -21.53], true);
-  makeBox(scene, 1.98, 1.98, 0.06, stone, [-33.25, 2.2, -21.65], false);
-  const emblem = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.7, 1.7),
-    new THREE.MeshStandardMaterial({ map: makeCampusEmblemTexture(), transparent: true, roughness: 0.72, side: THREE.DoubleSide }),
-  );
-  emblem.position.set(-33.25, 2.2, -21.77);
-  emblem.rotation.y = Math.PI;
-  scene.add(emblem);
+  const nameTexture = makeCampusNameTexture();
+  const nameMaterial = new THREE.MeshStandardMaterial({ map: nameTexture, roughness: 0.82, side: THREE.DoubleSide });
+  for (const face of [
+    { z: -21.53, rotation: Math.PI },
+    { z: -20.47, rotation: 0 },
+  ]) {
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(14.7, 2.94), nameMaterial);
+    name.position.set(-25.4, 2.2, face.z);
+    name.rotation.y = face.rotation;
+    scene.add(name);
+  }
 }
 
-function addCampusNamePlaque(parent, stoneMaterial, trimMaterial, darkMaterial) {
+function addCampusNamePlaque(parent, stoneMaterial) {
   makeBox(parent, 28, 4.75, 0.42, stoneMaterial, [0, 8.1, -8.73], true);
   const plaque = new THREE.Mesh(
     new THREE.PlaneGeometry(23.4, 4.68),
@@ -908,16 +879,6 @@ function addCampusNamePlaque(parent, stoneMaterial, trimMaterial, darkMaterial) 
   plaque.position.set(1.4, 8.1, -8.96);
   plaque.rotation.y = Math.PI;
   parent.add(plaque);
-
-  makeBox(parent, 2.45, 2.45, 0.2, darkMaterial, [-12.4, 8.1, -8.92], true);
-  makeBox(parent, 2.12, 2.12, 0.06, stoneMaterial, [-12.4, 8.1, -9.055], false);
-  const emblem = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.82, 1.82),
-    new THREE.MeshStandardMaterial({ map: makeCampusEmblemTexture(), transparent: true, roughness: 0.72, side: THREE.DoubleSide }),
-  );
-  emblem.position.set(-12.4, 8.1, -9.2);
-  emblem.rotation.y = Math.PI;
-  parent.add(emblem);
 }
 
 function addSign(parent, text, subtitle, width, position, background) {
@@ -1026,20 +987,43 @@ function buildFrontGate() {
   const stone = makeMaterial(0xc4b79e, 0.9);
   const gold = makeMaterial(0xc8a76a, 0.5, 0.55);
   const wall = makeMaterial(0xb3aa94, 0.94);
-  for (const x of [-14, -10.6, -1.6, 1.6, 10.6, 14]) {
-    makeBox(scene, 0.45, 4.8, 0.6, stone, [x, 2.4, WORLD.entryGateZ], true, true);
-    makeBox(scene, 0.59, 0.24, 0.76, gold, [x, 4.92, WORLD.entryGateZ], true);
-    makeBox(scene, 0.58, 0.24, 0.76, gold, [x, 0.16, WORLD.entryGateZ], false);
+  const piers = [-14, -8.5, -1.2, 1.2, 8.5, 14];
+  for (const x of piers) {
+    const outer = Math.abs(x) > 10;
+    const width = outer ? 1.35 : 0.88;
+    const height = outer ? 7.4 : 7;
+    makeBox(scene, width, height, 1.25, stone, [x, height / 2, WORLD.entryGateZ], true, true);
+    makeBox(scene, width + 0.22, 0.32, 1.48, gold, [x, 0.16, WORLD.entryGateZ], false);
+    makeBox(scene, width + 0.22, 0.2, 1.48, gold, [x, height - 0.1, WORLD.entryGateZ], false);
+    makeBox(scene, width + 0.32, 0.22, 1.58, stone, [x, height + 0.08, WORLD.entryGateZ], false);
+    makeBox(scene, 0.1, height - 0.8, 0.06, gold, [x, height / 2, WORLD.entryGateZ - 0.66], false);
   }
-  makeBox(scene, 5, 2.4, 0.42, wall, [-7.1, 3.6, WORLD.entryGateZ], true, true);
-  makeBox(scene, 5, 2.4, 0.42, wall, [7.1, 3.6, WORLD.entryGateZ], true, true);
-  makeBox(scene, 19.8, 0.28, 0.42, charcoal, [0, 5.18, WORLD.entryGateZ], true);
-  makeBox(scene, 19.8, 0.18, 0.5, gold, [0, 5.01, WORLD.entryGateZ], false);
 
-  addSign(scene, "CỔNG VÀO", "ENTRY  ·  SINH VIÊN", 4.3, [WORLD.entryLaneX, 4.05, WORLD.entryGateZ - 0.27], "#173a36");
-  addSign(scene, "CỔNG RA", "EXIT  ·  TAN HỌC", 4.3, [WORLD.exitLaneX, 4.05, WORLD.entryGateZ - 0.27], "#443a30");
+  makeBox(scene, 5.5, 2.8, 1.05, wall, [-11.25, 1.4, WORLD.entryGateZ], true, true);
+  makeBox(scene, 5.5, 2.8, 1.05, wall, [11.25, 1.4, WORLD.entryGateZ], true, true);
+  makeBox(scene, 28, 1.2, 1.4, charcoal, [0, 6.6, WORLD.entryGateZ], true, true);
+  makeBox(scene, 28.1, 0.12, 1.5, gold, [0, 6, WORLD.entryGateZ - 0.02], false);
+  makeBox(scene, 28.1, 0.12, 1.5, gold, [0, 7.18, WORLD.entryGateZ - 0.02], false);
 
-  // Keep the west-side rail; the opposite rail would cross the parking shelter.
+  const gateNameMaterial = new THREE.MeshStandardMaterial({
+    map: makeCampusNameTexture(),
+    roughness: 0.82,
+    side: THREE.DoubleSide,
+  });
+  for (const face of [
+    { z: WORLD.entryGateZ - 0.72, rotation: Math.PI },
+    { z: WORLD.entryGateZ + 0.72, rotation: 0 },
+  ]) {
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.6), gateNameMaterial);
+    name.position.set(0, 6.6, face.z);
+    name.rotation.y = face.rotation;
+    scene.add(name);
+  }
+
+  addSign(scene, "CỔNG VÀO", "SINH VIÊN · CHECK IN", 4.8, [WORLD.entryLaneX, 4.3, WORLD.entryGateZ - 0.74], "#173a36");
+  addSign(scene, "CỔNG RA", "TAN HỌC · CHECK OUT", 4.8, [WORLD.exitLaneX, 4.3, WORLD.entryGateZ - 0.74], "#443a30");
+
+  // Keep the approach divider clear while the security office sits beside the entry lane.
   const rail = makeMaterial(0x42624f, 0.68, 0.2);
   for (let index = 0; index < 9; index += 1) {
     const z = -17 + index * 4.6;
@@ -1063,12 +1047,17 @@ function buildFrontGate() {
 
   const booth = new THREE.Group();
   scene.add(booth);
-  makeBox(booth, 3.5, 2.9, 3.1, makeMaterial(0xe3dfd1), [0, 1.45, 0], true, true);
-  makeBox(booth, 3.8, 0.22, 3.35, makeMaterial(0x29443e), [0, 3.01, 0], true);
-  makeBox(booth, 1.1, 1.45, 0.08, makeMaterial(0x395b59, 0.36, 0.08), [-1.12, 1.9, -1.57], false);
-  makeBox(booth, 0.08, 1.45, 0.08, makeMaterial(0xede8d5), [-1.12, 1.9, -1.63], false);
-  makeBox(booth, 1.15, 1.3, 0.08, makeMaterial(0x42635f, 0.32, 0.1), [0.58, 2, -1.57], false);
-  booth.position.set(0, 0, -12.2);
+  const boothWall = makeMaterial(0xe3dfd1);
+  const boothGlass = new THREE.MeshStandardMaterial({ color: 0x395b59, roughness: 0.28, metalness: 0.12 });
+  makeBox(booth, 3.5, 2.9, 3.1, boothWall, [0, 1.45, 0], true, true);
+  makeBox(booth, 3.85, 0.24, 3.45, makeMaterial(0x29443e), [0, 3.02, 0], true);
+  makeBox(booth, 3.68, 0.16, 3.28, gold, [0, 0.08, 0], false);
+  makeBox(booth, 1.1, 1.45, 0.08, boothGlass, [-1.12, 1.9, -1.57], false);
+  makeBox(booth, 0.08, 1.55, 0.08, makeMaterial(0xede8d5), [-1.12, 1.9, -1.63], false);
+  makeBox(booth, 1.15, 1.3, 0.08, boothGlass, [0.58, 2, -1.57], false);
+  makeBox(booth, 0.9, 1.5, 0.08, boothGlass, [1.73, 1.9, -0.15], false);
+  booth.position.set(-10.7, 0, -12.2);
+  booth.rotation.y = -Math.PI / 2;
   addSign(booth, "TRỰC BAN", "AN NINH KHUÔN VIÊN", 2.8, [0, 2.56, -1.7], "#25403b");
 }
 
@@ -1119,7 +1108,7 @@ function buildSchoolBuilding() {
   }
   tower.position.set(0, 0, 0);
 
-  addCampusNamePlaque(building, warmStone, trim, frame);
+  addCampusNamePlaque(building, warmStone);
   for (let index = 0; index < 7; index += 1) {
     makeBox(building, 0.72, 5.4, 0.7, warmStone, [-11 + index * 3.67, 2.7, -8.8], true);
   }
