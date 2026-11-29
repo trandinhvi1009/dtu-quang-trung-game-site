@@ -57,7 +57,7 @@ const MAX_PROFILE_AVATAR_DATA_LENGTH = 1_000_000;
 
 const shopItems = [
   { id: "hat-security", slot: "hat", category: "Mũ", icon: "♟", name: "Mũ trực ban tiêu chuẩn", detail: "Trang bị ban đầu", price: 0, color: "#243a38" },
-  { id: "jacket-uniform", slot: "jacket", category: "Áo", icon: "▰", name: "Áo đồng phục bảo vệ", detail: "Trang bị ban đầu", price: 0, color: "#263b3b" },
+  { id: "jacket-uniform", slot: "jacket", category: "Áo", icon: "▰", name: "Áo đồng phục bảo vệ", detail: "Trang bị ban đầu", price: 0, color: "#2868a2" },
   { id: "pants-uniform", slot: "pants", category: "Quần", icon: "▤", name: "Quần đồng phục", detail: "Trang bị ban đầu", price: 0, color: "#343c37" },
   { id: "shoes-black", slot: "shoes", category: "Giày", icon: "◢", name: "Giày công tác", detail: "Trang bị ban đầu", price: 0, color: "#24211e" },
   { id: "cap-classic", slot: "hat", category: "Mũ", icon: "♟", name: "Mũ kê-pi trực ban", detail: "Form gọn, huy hiệu đồng", price: 140, color: "#243a38" },
@@ -485,7 +485,7 @@ const studentNames = [
   "Võ Hoàng Yến", "Đặng Nhật Nam", "Ngô Thu Hà", "Bùi Đức Anh",
   "Trương Khánh Linh", "Đỗ Tuấn Kiệt", "Phan Thảo Vy", "Lý Quốc Bảo",
 ];
-const studentModels = ["casualMale", "casualFemale", "casual2Male"];
+const studentModels = ["casualMale", "casualFemale"];
 const bikeColors = [0x314d5b, 0x8e573d, 0x526448, 0x9a3f35, 0x56545a, 0x777e70];
 
 function saveProgress() {
@@ -1693,37 +1693,128 @@ function createFallbackHuman(guard = false) {
   return group;
 }
 
-function createGear(group, equipped, isGuard = true) {
+function createArticulatedGuard() {
+  const group = new THREE.Group();
+  const skin = makeMaterial(0xb98261, 0.9);
+  const uniform = makeMaterial(0x2868a2, 0.78);
+  const uniformDark = makeMaterial(0x1d4e79, 0.82);
+  const trousers = makeMaterial(0x172b47, 0.88);
+  const boots = makeMaterial(0x171d24, 0.76);
+  const equipment = makeMaterial(0x18272e, 0.82);
+  const trim = makeMaterial(0xd7b969, 0.56, 0.3);
+
+  const torso = new THREE.Group();
+  torso.position.y = 1.18;
+  group.add(torso);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.29, 0.24, 3, 10), uniform);
+  body.castShadow = true;
+  torso.add(body);
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), uniform);
+  shoulders.scale.set(0.34, 0.22, 0.2);
+  shoulders.position.y = 0.17;
+  shoulders.castShadow = true;
+  torso.add(shoulders);
+  makeBox(torso, 0.36, 0.2, 0.035, uniformDark, [0, -0.1, 0.24], false);
+  makeBox(torso, 0.07, 0.46, 0.035, equipment, [-0.13, 0, 0.27], false);
+  makeBox(torso, 0.07, 0.46, 0.035, equipment, [0.13, 0, 0.27], false);
+  makeBox(torso, 0.12, 0.12, 0.025, uniformDark, [0.14, 0.04, 0.29], false);
+  makeBox(torso, 0.1, 0.08, 0.025, equipment, [-0.14, -0.1, 0.29], false);
+  makeBox(torso, 0.37, 0.44, 0.19, equipment, [0, 0.02, -0.23], false);
+  makeBox(torso, 0.04, 0.44, 0.025, uniformDark, [-0.22, 0.02, 0.25], false);
+  makeBox(torso, 0.04, 0.44, 0.025, uniformDark, [0.22, 0.02, 0.25], false);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 8), skin);
+  neck.position.y = 0.34;
+  neck.castShadow = true;
+  torso.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), skin);
+  head.position.set(0, 0.55, -0.01);
+  head.castShadow = true;
+  torso.add(head);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), skin);
+  nose.position.set(0, 0.54, 0.16);
+  torso.add(nose);
+  makeBox(torso, 0.22, 0.08, 0.2, equipment, [0, 0.43, 0.015], false);
+
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.31, 0.19, 0);
+    torso.add(shoulder);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.2, 2, 8), uniform);
+    upperArm.position.y = -0.14;
+    upperArm.castShadow = true;
+    shoulder.add(upperArm);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.29;
+    shoulder.add(elbow);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.21, 2, 8), uniformDark);
+    forearm.position.y = -0.14;
+    forearm.castShadow = true;
+    elbow.add(forearm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 8, 7), skin);
+    hand.position.y = -0.3;
+    hand.castShadow = true;
+    elbow.add(hand);
+    arms.push({ shoulder, elbow, side });
+  }
+
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.13, 0.8, 0);
+    group.add(hip);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.25, 2, 8), trousers);
+    thigh.position.y = -0.17;
+    thigh.castShadow = true;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.36;
+    hip.add(knee);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.23, 2, 8), trousers);
+    shin.position.y = -0.15;
+    shin.castShadow = true;
+    knee.add(shin);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), boots);
+    boot.position.set(0, -0.36, 0.075);
+    boot.castShadow = true;
+    knee.add(boot);
+    legs.push({ hip, knee, side });
+  }
+
+  makeBox(group, 0.43, 0.07, 0.28, equipment, [0, 0.86, 0], false);
+  makeBox(group, 0.1, 0.09, 0.025, trim, [0.13, 1.35, 0.17], false);
+
+  return { group, torso, arms, legs };
+}
+
+function createGear(group, equipped, isGuard = true, hatYOffset = 0, bodyYOffset = 0, showUniformOverlay = true) {
   const gear = new THREE.Group();
   if (isGuard) {
     const hatItem = shopItems.find((item) => item.id === equipped.hat);
     const hatColor = new THREE.Color(hatItem?.color || "#243a38");
     const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.55, metalness: 0.12 });
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.055, 24), hatMat);
-    hatBrim.position.set(0, 1.7, -0.02);
-    gear.add(hatBrim);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hatMat);
-    cap.scale.set(1, 0.64, 1);
-    cap.position.set(0, 1.77, 0);
-    gear.add(cap);
-    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.055, 12), makeMaterial(0xe0bb70, 0.45, 0.42));
-    badge.position.set(0, 1.75, -0.235);
-    gear.add(badge);
+    makeBox(gear, 0.34, 0.055, 0.27, hatMat, [0, 1.9 + hatYOffset, 0], false);
+    makeBox(gear, 0.36, 0.035, 0.14, hatMat, [0, 1.86 + hatYOffset, -0.15], false);
+    makeBox(gear, 0.07, 0.045, 0.018, makeMaterial(0xe0bb70, 0.45, 0.42), [0, 1.9 + hatYOffset, -0.145], false);
 
-    const jacketItem = shopItems.find((item) => item.id === equipped.jacket);
-    const jacketColor = new THREE.Color(jacketItem?.color || "#263b3b");
-    const jacketMaterial = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.78, metalness: 0.03, transparent: true, opacity: 0.9 });
-    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.42, 0.26), jacketMaterial);
-    vest.position.set(0, 1.14, -0.035);
-    gear.add(vest);
-    const stripeMaterial = makeMaterial(0xd5c083, 0.65, 0.12);
-    makeBox(gear, 0.38, 0.025, 0.012, stripeMaterial, [0, 1.15, -0.171], false);
-    makeBox(gear, 0.1, 0.08, 0.02, makeMaterial(0xc7a767, 0.5, 0.4), [0.12, 1.3, -0.174], false);
-    makeBox(gear, 0.48, 0.055, 0.29, makeMaterial(0x252b28, 0.72, 0.18), [0, 0.88, 0], false);
+    if (showUniformOverlay) {
+      const jacketItem = shopItems.find((item) => item.id === equipped.jacket);
+      const jacketColor = new THREE.Color(jacketItem?.color || "#2868a2");
+      const jacketMaterial = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.78, metalness: 0.03, transparent: true, opacity: 0.9 });
+      const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.56, 8, 1), jacketMaterial);
+      vest.scale.z = 0.62;
+      vest.position.set(0, 1.14 + bodyYOffset, -0.25);
+      gear.add(vest);
+      const stripeMaterial = makeMaterial(0xd5c083, 0.65, 0.12);
+      makeBox(gear, 0.38, 0.025, 0.012, stripeMaterial, [0, 1.15 + bodyYOffset, -0.39], false);
+      makeBox(gear, 0.1, 0.08, 0.02, makeMaterial(0xc7a767, 0.5, 0.4), [0.12, 1.3 + bodyYOffset, -0.39], false);
+      makeBox(gear, 0.48, 0.055, 0.29, makeMaterial(0x252b28, 0.72, 0.18), [0, 0.88 + bodyYOffset, 0], false);
+    }
   }
   const pantsItem = shopItems.find((item) => item.id === equipped.pants);
   const pantsColor = pantsItem?.color || "#343c37";
-  const belt = makeBox(gear, 0.42, 0.045, 0.26, makeMaterial(pantsColor, 0.82), [0, 0.89, -0.025], false);
+  const belt = makeBox(gear, 0.42, 0.045, 0.26, makeMaterial(pantsColor, 0.82), [0, 0.89 + bodyYOffset, -0.025], false);
   belt.visible = isGuard;
 
   const shoeItem = shopItems.find((item) => item.id === equipped.shoes);
@@ -1732,19 +1823,24 @@ function createGear(group, equipped, isGuard = true) {
   makeBox(gear, 0.19, 0.1, 0.34, makeMaterial(shoeColor, 0.73), [0.12, 0.08, -0.04], false);
   if (equipped.accessory === "glasses") {
     const lens = new THREE.MeshStandardMaterial({ color: 0x172221, roughness: 0.2, metalness: 0.1 });
-    makeBox(gear, 0.19, 0.055, 0.035, lens, [-0.105, 1.72, -0.2], false);
-    makeBox(gear, 0.19, 0.055, 0.035, lens, [0.105, 1.72, -0.2], false);
-    makeBox(gear, 0.055, 0.04, 0.035, lens, [0, 1.72, -0.2], false);
+    makeBox(gear, 0.19, 0.055, 0.035, lens, [-0.105, 1.72 + hatYOffset, -0.2], false);
+    makeBox(gear, 0.19, 0.055, 0.035, lens, [0.105, 1.72 + hatYOffset, -0.2], false);
+    makeBox(gear, 0.055, 0.04, 0.035, lens, [0, 1.72 + hatYOffset, -0.2], false);
   }
   group.add(gear);
   return gear;
 }
 
-function createCharacterVisual(modelKey, isGuard = false) {
+function createCharacterVisual(modelKey, isGuard = false, gearOffsets = {}) {
   const root = new THREE.Group();
   const template = characterTemplates[modelKey];
-  const model = template ? SkeletonUtils.clone(template.scene) : createFallbackHuman(isGuard);
+  const articulatedGuard = isGuard && !template ? createArticulatedGuard() : null;
+  const model = template ? SkeletonUtils.clone(template.scene) : articulatedGuard?.group || createFallbackHuman(isGuard);
   model.traverse((object) => {
+    if (isGuard && template && object.isMesh
+      && ["SecurityCap", "AviatorSunglasses", "DutyBelt", "BeltBuckle"].includes(object.name)) {
+      object.visible = false;
+    }
     if (object.isMesh) {
       object.castShadow = true;
       object.receiveShadow = true;
@@ -1776,23 +1872,68 @@ function createCharacterVisual(modelKey, isGuard = false) {
     const initial = actions.idle || actions.walk;
     initial?.play();
   }
-  const gear = createGear(root, isGuard ? save.equipped : {}, isGuard);
+  const gearHatYOffset = gearOffsets.hatYOffset ?? (isGuard && template ? -0.15 : 0);
+  const gearBodyYOffset = gearOffsets.bodyYOffset ?? 0;
+  const gearShowUniformOverlay = gearOffsets.showUniformOverlay ?? true;
+  const gear = createGear(root, isGuard ? save.equipped : {}, isGuard, gearHatYOffset, gearBodyYOffset, gearShowUniformOverlay);
+  if (isGuard) gear.rotation.y = Math.PI;
+  if (articulatedGuard) root.scale.set(1.12, 1.05, 1.12);
+  let motion = "idle";
+  let motionTime = 0;
+  const modelRestY = model.position.y;
   return {
     root,
     model,
     mixer,
     actions,
     gear,
+    gearHatYOffset,
+    gearBodyYOffset,
+    gearShowUniformOverlay,
     activeAction: actions.idle || null,
-    setMotion(motion) {
-      if (!mixer) return;
-      const action = actions[motion] || actions.idle || actions.walk;
-      if (!action || action === this.activeAction) return;
-      action.reset().fadeIn(0.18).play();
-      this.activeAction?.fadeOut(0.18);
-      this.activeAction = action;
+    setMotion(nextMotion) {
+      if (mixer) {
+        const action = actions[nextMotion] || actions.idle || actions.walk;
+        if (action && action !== this.activeAction) {
+          action.reset().fadeIn(0.18).play();
+          this.activeAction?.fadeOut(0.18);
+          this.activeAction = action;
+        }
+      }
+      motion = nextMotion;
     },
-    update(delta) { mixer?.update(delta); },
+    update(delta) {
+      mixer?.update(delta);
+      if (mixer) return;
+      motionTime += delta;
+      const running = motion === "run";
+      const moving = running || motion === "walk";
+      const phase = motionTime * (running ? 10 : 6);
+      const bounce = moving ? Math.abs(Math.sin(phase * 2)) * (running ? 0.055 : 0.025) : 0;
+      model.position.y = modelRestY + bounce;
+      model.rotation.x = articulatedGuard && moving ? (running ? 0.055 : 0.018) : 0;
+      model.rotation.z = articulatedGuard && moving ? Math.sin(phase / 2) * (running ? 0.035 : 0.018) : 0;
+      if (articulatedGuard) {
+        const stride = moving ? (running ? 0.72 : 0.48) : 0.025;
+        articulatedGuard.legs.forEach(({ hip, knee }, index) => {
+          const legPhase = phase + (index ? Math.PI : 0);
+          hip.rotation.x = Math.sin(legPhase) * stride;
+          knee.rotation.x = moving ? Math.max(0, Math.sin(legPhase + 0.7)) * (running ? 0.72 : 0.36) : 0;
+        });
+        articulatedGuard.arms.forEach(({ shoulder, elbow }, index) => {
+          const armPhase = phase + (index ? 0 : Math.PI);
+          shoulder.rotation.x = Math.sin(armPhase) * stride * 0.72;
+          shoulder.rotation.z = (index ? -1 : 1) * (moving ? 0.035 : 0.015);
+          elbow.rotation.x = moving ? 0.14 + Math.max(0, Math.sin(armPhase)) * (running ? 0.5 : 0.28) : 0.08;
+        });
+        gear.position.y = bounce;
+        gear.rotation.x = model.rotation.x;
+        gear.rotation.z = model.rotation.z;
+      } else {
+        model.rotation.x = moving ? (running ? 0.075 : 0.025) : 0;
+        model.rotation.z = moving ? Math.sin(phase / 2) * (running ? 0.04 : 0.022) : 0;
+      }
+    },
   };
 }
 
@@ -1800,11 +1941,20 @@ function applyPlayerGear() {
   if (!playerGear) return;
   playerGear.parent?.remove(playerGear);
   disposeObjectResources(playerGear);
-  playerGear = createGear(playerVisual.root, save.equipped, true);
+  playerGear = createGear(playerVisual.root, save.equipped, true, playerVisual.gearHatYOffset, playerVisual.gearBodyYOffset);
   if (seatedVisual) {
     seatedGear?.parent?.remove(seatedGear);
     if (seatedGear) disposeObjectResources(seatedGear);
-    seatedGear = createGear(seatedVisual, save.equipped, true);
+    const options = seatedVisual.userData.gearOptions || {
+      hatYOffset: 0,
+      bodyYOffset: 0,
+      positionY: -0.14,
+      rotationY: 0,
+    };
+    seatedGear = createGear(seatedVisual, save.equipped, true, options.hatYOffset, options.bodyYOffset, options.showUniformOverlay);
+    seatedGear.position.y = options.positionY;
+    seatedGear.rotation.y = options.rotationY;
+    seatedVisual.userData.seatedGear = seatedGear;
   }
 }
 
@@ -2083,14 +2233,20 @@ function sitOnBench(bench) {
   pitch = 0;
   playerVisual.setMotion("idle");
   seatedVisual.position.copy(player.position);
-  seatedVisual.rotation.y = bench.rotation;
+  seatedVisual.rotation.y = seatedVisual.userData.facesPositiveZ ? Math.PI - bench.rotation : bench.rotation;
   cameraUpdate();
   showToast(`Bạn đang ngồi nghỉ trên ghế gỗ. Nhấn ${getKeyBindingLabel("interact")} để đứng dậy.`);
 }
 
 function standFromBench() {
   if (activeBench) {
-    player.position.set(activeBench.position.x, 0, activeBench.position.z - 1);
+    const exitX = Math.sin(activeBench.rotation);
+    const exitZ = -Math.cos(activeBench.rotation);
+    player.position.set(
+      activeBench.position.x + exitX,
+      0,
+      activeBench.position.z + exitZ,
+    );
   }
   jumpVelocity = 0;
   sitting = false;
@@ -2335,13 +2491,85 @@ function createPlayer() {
   playerGear = playerVisual.gear;
   playerVisual.root.rotation.y = Math.PI;
   seatedVisual = createSeatedGuardVisual();
-  seatedGear = createGear(seatedVisual, save.equipped, true);
+  configureSeatedGear();
   seatedVisual.visible = false;
   scene.add(seatedVisual);
 }
 
 function createSeatedGuardVisual() {
+  if (characterTemplates.guard) {
+    const visual = createCharacterVisual("guard", true, { hatYOffset: -0.43, bodyYOffset: -0.08, showUniformOverlay: false });
+    const model = visual.model;
+    const hips = model.getObjectByName("Hips");
+    const spine = model.getObjectByName("Spine");
+    const leftUpLeg = model.getObjectByName("LeftUpLeg");
+    const rightUpLeg = model.getObjectByName("RightUpLeg");
+    const leftLeg = model.getObjectByName("LeftLeg");
+    const rightLeg = model.getObjectByName("RightLeg");
+    const leftUpperArm = model.getObjectByName("LeftUpperArm");
+    const rightUpperArm = model.getObjectByName("RightUpperArm");
+    const leftForeArm = model.getObjectByName("LeftForeArm");
+    const rightForeArm = model.getObjectByName("RightForeArm");
+    if ([hips, spine, leftUpLeg, rightUpLeg, leftLeg, rightLeg, leftUpperArm, rightUpperArm, leftForeArm, rightForeArm].every(Boolean)) {
+      hips.position.y -= 0.28 / Math.max(model.scale.y, 0.01);
+      spine.rotation.x = 0.06;
+      leftUpLeg.rotation.x = -Math.PI / 2;
+      rightUpLeg.rotation.x = -Math.PI / 2;
+      leftLeg.rotation.x = Math.PI / 2;
+      rightLeg.rotation.x = Math.PI / 2;
+      leftUpperArm.rotation.set(-0.42, 0, -0.24);
+      rightUpperArm.rotation.set(-0.42, 0, 0.24);
+      leftForeArm.rotation.x = 0.72;
+      rightForeArm.rotation.x = 0.72;
+      visual.root.userData.seatedGear = visual.gear;
+      visual.root.userData.gearOptions = {
+        hatYOffset: visual.gearHatYOffset,
+        bodyYOffset: visual.gearBodyYOffset,
+        showUniformOverlay: visual.gearShowUniformOverlay,
+        positionY: 0,
+        rotationY: Math.PI,
+      };
+      visual.root.userData.facesPositiveZ = true;
+      visual.root.userData.usesSharedModel = true;
+      return visual.root;
+    }
+    console.warn("Model bảo vệ thiếu các khớp cần thiết cho tư thế ngồi; dùng model ngồi dự phòng.");
+  }
+  return createFallbackSeatedGuardVisual();
+}
+
+function configureSeatedGear() {
+  const options = seatedVisual.userData.gearOptions || {
+    hatYOffset: 0,
+    bodyYOffset: 0,
+    positionY: -0.14,
+    rotationY: 0,
+  };
+  seatedGear = seatedVisual.userData.seatedGear
+    || createGear(seatedVisual, save.equipped, true, options.hatYOffset, options.bodyYOffset, options.showUniformOverlay);
+  seatedGear.position.y = options.positionY;
+  seatedGear.rotation.y = options.rotationY;
+  seatedVisual.userData.seatedGear = seatedGear;
+}
+
+function rebuildSeatedGuardVisual() {
+  if (seatedVisual) {
+    scene.remove(seatedVisual);
+    if (seatedGear) {
+      seatedGear.parent?.remove(seatedGear);
+      disposeObjectResources(seatedGear);
+    }
+    if (!seatedVisual.userData.usesSharedModel) disposeObjectResources(seatedVisual);
+  }
+  seatedVisual = createSeatedGuardVisual();
+  configureSeatedGear();
+  seatedVisual.visible = false;
+  scene.add(seatedVisual);
+}
+
+function createFallbackSeatedGuardVisual() {
   const group = new THREE.Group();
+  group.userData.gearOptions = { hatYOffset: 0, bodyYOffset: 0, positionY: -0.14, rotationY: 0 };
   const uniform = makeMaterial(0x263b3b, 0.8);
   const pants = makeMaterial(0x343c37, 0.86);
   const skin = makeMaterial(0xc28d6b, 0.86);
@@ -2701,9 +2929,9 @@ function configureControls() {
 async function loadCharacterAssets() {
   const loader = new GLTFLoader();
   const assets = [
-    ["character", "guard", "./assets/models/OldClassy_Male.glb"],
-    ["character", "casualMale", "./assets/models/Casual2_Male.glb"],
-    ["character", "casualFemale", "./assets/models/Casual_Female.glb"],
+    ["character", "guard", "./assets/models/SecurityGuard_GameReady.glb"],
+    ["character", "casualMale", "./assets/models/anime_character_male.glb"],
+    ["character", "casualFemale", "./assets/models/anime_schoolgirl_rigged.glb"],
     ["bike", "vario", "./assets/models/vario.glb"],
     ["bike", "vespa", "./assets/models/vespa.glb"],
   ];
@@ -2748,6 +2976,7 @@ async function initialize() {
       player.add(playerVisual.root);
       playerGear = playerVisual.gear;
     }
+    rebuildSeatedGuardVisual();
     placeEmployees();
     assetsReady = true;
     updateProfileSetupState();
