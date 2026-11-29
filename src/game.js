@@ -37,7 +37,7 @@ const WORLD = {
   parkingDepth: 25,
 };
 
-const GUARD_OFFICE_POSITION = { x: -10, z: -15.2 };
+const GUARD_OFFICE_POSITION = { x: -10, z: -17.25 };
 const GUARD_OFFICE_WIDTH = 5.6;
 const GUARD_OFFICE_DEPTH = 5.4;
 const MAP_BOUNDS = { minX: -37, maxX: 37, minZ: -38, maxZ: 58 };
@@ -1525,12 +1525,7 @@ function buildGuardOffice() {
   for (const x of [-2.32, 2.32]) {
     makeBox(office, 0.96, 1.55, 0.22, stone, [x, 1.62, frontZ], true, true);
   }
-  makeBox(office, 3.68, 1.48, 0.035, glass, [0, 1.62, frontZ - 0.07], false);
-  makeBox(office, 3.88, 0.09, 0.12, trim, [0, 2.42, frontZ - 0.06], false);
-  makeBox(office, 3.88, 0.09, 0.12, trim, [0, 0.82, frontZ - 0.06], false);
-  makeBox(office, 0.09, 1.68, 0.12, trim, [-1.94, 1.62, frontZ - 0.06], false);
-  makeBox(office, 0.09, 1.68, 0.12, trim, [1.94, 1.62, frontZ - 0.06], false);
-  makeBox(office, 0.055, 1.5, 0.13, trim, [0, 1.62, frontZ - 0.08], false);
+  makeBox(office, 3.68, 1.55, 0.22, wall, [0, 1.62, frontZ], true, true);
 
   const leftSideX = -halfWidth + 0.11;
   const rightSideX = halfWidth - 0.11;
