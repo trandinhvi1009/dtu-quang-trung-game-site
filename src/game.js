@@ -1536,9 +1536,21 @@ function buildGuardOffice() {
   makeBox(office, 0.09, 1.68, 0.12, trim, [1.94, 1.62, frontZ - 0.06], false);
   makeBox(office, 0.055, 1.5, 0.13, trim, [0, 1.62, frontZ - 0.08], false);
 
-  for (const x of [-halfWidth + 0.11, halfWidth - 0.11]) {
-    makeBox(office, 0.22, 3.02, officeDepth, wall, [x, 1.51, 0], true, true);
+  const leftSideX = -halfWidth + 0.11;
+  const rightSideX = halfWidth - 0.11;
+  makeBox(office, 0.22, 3.02, officeDepth, wall, [leftSideX, 1.51, 0], true, true);
+  makeBox(office, 0.22, 0.84, officeDepth, wall, [rightSideX, 0.42, 0], true, true);
+  makeBox(office, 0.22, 0.42, officeDepth, wall, [rightSideX, 2.8, 0], true, true);
+  for (const z of [-2.01, 1.96]) {
+    makeBox(office, 0.22, 1.55, 1.38, stone, [rightSideX, 1.62, z], true, true);
   }
+  makeBox(office, 0.035, 1.48, 2.4, glass, [rightSideX + 0.07, 1.62, -0.05], false);
+  makeBox(office, 0.12, 0.09, 2.6, trim, [rightSideX + 0.06, 2.42, -0.05], false);
+  makeBox(office, 0.12, 0.09, 2.6, trim, [rightSideX + 0.06, 0.82, -0.05], false);
+  for (const z of [-1.3, 1.2]) {
+    makeBox(office, 0.12, 1.68, 0.09, trim, [rightSideX + 0.06, 1.62, z], false);
+  }
+  makeBox(office, 0.13, 1.5, 0.055, trim, [rightSideX + 0.08, 1.62, -0.05], false);
 
   officeBackWall = new THREE.Group();
   office.add(officeBackWall);
@@ -1556,24 +1568,24 @@ function buildGuardOffice() {
   officeRoof.castShadow = false;
   addSign(office, "PHÒNG TRỰC BAN", "AN NINH · QUANG TRUNG", 4.5, [0, 3.48, frontZ - 0.18], "#263c38");
 
-  makeBox(office, 1.9, 0.12, 0.78, wood, [-1.03, 0.83, -0.82], true, true);
-  makeBox(office, 1.68, 0.63, 0.56, wood, [-1.03, 0.43, -0.82], true, true);
+  makeBox(office, 1.9, 0.12, 0.78, wood, [1.42, 0.83, -0.82], true, true);
+  makeBox(office, 1.68, 0.63, 0.56, wood, [1.42, 0.43, -0.82], true, true);
   const monitor = makeMaterial(0x263943, 0.42, 0.24);
-  makeBox(office, 0.84, 0.55, 0.07, monitor, [-1.03, 1.22, -1.05], false);
-  makeBox(office, 0.2, 0.08, 0.14, trim, [-1.03, 0.94, -0.93], false);
-  makeBox(office, 0.45, 0.035, 0.27, makeMaterial(0xd9d3be, 0.9), [-0.28, 0.91, -0.78], false);
+  makeBox(office, 0.84, 0.55, 0.07, monitor, [1.42, 1.22, -1.05], false);
+  makeBox(office, 0.2, 0.08, 0.14, trim, [1.42, 0.94, -0.93], false);
+  makeBox(office, 0.45, 0.035, 0.27, makeMaterial(0xd9d3be, 0.9), [2.17, 0.91, -0.78], false);
   const deskLamp = makeMaterial(0xd7b66e, 0.48, 0.25);
-  makeBox(office, 0.12, 0.42, 0.12, trim, [-1.72, 1.1, -0.9], false);
-  makeBox(office, 0.42, 0.08, 0.32, deskLamp, [-1.72, 1.36, -0.9], false);
-  addNightLight(office, 0xffd18c, 1.25, 8, [-1.72, 1.62, -0.9]);
+  makeBox(office, 0.12, 0.42, 0.12, trim, [0.73, 1.1, -0.9], false);
+  makeBox(office, 0.42, 0.08, 0.32, deskLamp, [0.73, 1.36, -0.9], false);
+  addNightLight(office, 0xffd18c, 1.25, 8, [0.73, 1.62, -0.9]);
 
   const chairMaterial = makeMaterial(0x34443f, 0.74);
-  makeBox(office, 0.72, 0.12, 0.7, chairMaterial, [-1.03, 0.52, 0.28], false);
-  makeBox(office, 0.72, 0.68, 0.12, chairMaterial, [-1.03, 0.87, 0.62], false);
-  makeBox(office, 0.12, 0.46, 0.12, trim, [-1.29, 0.27, 0.28], false);
-  makeBox(office, 0.12, 0.46, 0.12, trim, [-0.77, 0.27, 0.28], false);
+  makeBox(office, 0.72, 0.12, 0.7, chairMaterial, [1.42, 0.52, 0.28], false);
+  makeBox(office, 0.72, 0.68, 0.12, chairMaterial, [1.42, 0.87, 0.62], false);
+  makeBox(office, 0.12, 0.46, 0.12, trim, [1.16, 0.27, 0.28], false);
+  makeBox(office, 0.12, 0.46, 0.12, trim, [1.68, 0.27, 0.28], false);
   benches.push({
-    position: new THREE.Vector3(-11.03, 0, -11.92),
+    position: new THREE.Vector3(-8.58, 0, -11.92),
     rotation: 0,
     label: "Ghế bàn trực",
     type: "PHÒNG TRỰC BAN · BÀN LÀM VIỆC",
@@ -1581,14 +1593,14 @@ function buildGuardOffice() {
 
   const bedFrame = makeMaterial(0x70543a, 0.82);
   const mattress = makeMaterial(0xd1c9b8, 0.96);
-  makeBox(office, 1.42, 0.3, 2.08, bedFrame, [1.42, 0.24, 0.48], true, true);
-  makeBox(office, 1.38, 0.22, 2.02, mattress, [1.42, 0.5, 0.48], false);
-  makeBox(office, 0.72, 0.16, 0.52, makeMaterial(0xe5dfcf, 0.98), [1.42, 0.69, -0.2], false);
-  makeBox(office, 1.5, 0.88, 0.12, bedFrame, [1.42, 0.52, -0.62], true, true);
-  makeBox(office, 0.52, 0.62, 0.52, wood, [2.28, 0.31, 1.25], true, true);
-  makeBox(office, 0.56, 0.08, 0.56, deskLamp, [2.28, 0.66, 1.25], false);
+  makeBox(office, 1.42, 0.3, 2.08, bedFrame, [-1.42, 0.24, 0.48], true, true);
+  makeBox(office, 1.38, 0.22, 2.02, mattress, [-1.42, 0.5, 0.48], false);
+  makeBox(office, 0.72, 0.16, 0.52, makeMaterial(0xe5dfcf, 0.98), [-1.42, 0.69, -0.2], false);
+  makeBox(office, 1.5, 0.88, 0.12, bedFrame, [-1.42, 0.52, -0.62], true, true);
+  makeBox(office, 0.52, 0.62, 0.52, wood, [-2.28, 0.31, 1.25], true, true);
+  makeBox(office, 0.56, 0.08, 0.56, deskLamp, [-2.28, 0.66, 1.25], false);
   sleepBeds.push({
-    position: new THREE.Vector3(-9.65, 0, -11.35),
+    position: new THREE.Vector3(-10.25, 0, -11.45),
     label: "Giường nghỉ trực ban",
   });
 
@@ -2449,16 +2461,43 @@ function sitOnBench(bench) {
   showToast(`Bạn đang ngồi nghỉ. Nhấn ${getKeyBindingLabel("interact")} để đứng dậy.`);
 }
 
-function standFromBench() {
-  if (activeBench) {
-    const exitX = Math.sin(activeBench.rotation);
-    const exitZ = -Math.cos(activeBench.rotation);
-    player.position.set(
-      activeBench.position.x + exitX,
-      0,
-      activeBench.position.z + exitZ,
-    );
+function findBenchExitPosition(bench) {
+  const rotation = bench.rotation || 0;
+  const forwardX = Math.sin(rotation);
+  const forwardZ = -Math.cos(rotation);
+  const rightX = Math.cos(rotation);
+  const rightZ = Math.sin(rotation);
+  const directions = [
+    [-forwardX, -forwardZ],
+    [rightX, rightZ],
+    [-rightX, -rightZ],
+    [forwardX, forwardZ],
+  ];
+
+  for (const distance of [0.9, 1.25, 1.65, 2.1]) {
+    for (const [directionX, directionZ] of directions) {
+      const x = bench.position.x + directionX * distance;
+      const z = bench.position.z + directionZ * distance;
+      const y = getPlayerSupportHeight(x, z);
+      if (canPlayerOccupy(x, z, y)) return new THREE.Vector3(x, y, z);
+    }
   }
+
+  for (const distance of [0.9, 1.4, 1.9, 2.4, 3]) {
+    for (let index = 0; index < 16; index += 1) {
+      const angle = index / 16 * Math.PI * 2;
+      const x = bench.position.x + Math.cos(angle) * distance;
+      const z = bench.position.z + Math.sin(angle) * distance;
+      const y = getPlayerSupportHeight(x, z);
+      if (canPlayerOccupy(x, z, y)) return new THREE.Vector3(x, y, z);
+    }
+  }
+
+  return playerStart.clone();
+}
+
+function standFromBench() {
+  if (activeBench) player.position.copy(findBenchExitPosition(activeBench));
   jumpVelocity = 0;
   sitting = false;
   activeBench = null;
