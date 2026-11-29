@@ -1632,6 +1632,7 @@ function buildGuardOffice() {
     rotation: 0,
     label: "Ghế bàn trực",
     type: "PHÒNG TRỰC BAN · BÀN LÀM VIỆC",
+    requiresOfficeInterior: true,
   });
 
   const bedFrame = makeMaterial(0x70543a, 0.82);
@@ -1645,6 +1646,7 @@ function buildGuardOffice() {
   sleepBeds.push({
     position: new THREE.Vector3(GUARD_OFFICE_POSITION.x - 0.25, 0, GUARD_OFFICE_POSITION.z + 0.75),
     label: "Giường nghỉ trực ban",
+    requiresOfficeInterior: true,
   });
 
   addNightLight(office, 0xffc97d, 0.5, 6, [0, 2.7, 0]);
@@ -2470,10 +2472,19 @@ function getNearbyTarget() {
   return nearest && nearestDistance < 3.9 ? { actor: nearest, distance: nearestDistance } : null;
 }
 
+function isPlayerInsideGuardOffice() {
+  if (!player) return false;
+  const localX = player.position.x - GUARD_OFFICE_POSITION.x;
+  const localZ = player.position.z - GUARD_OFFICE_POSITION.z;
+  return Math.abs(localX) < GUARD_OFFICE_WIDTH / 2 - playerRadius
+    && Math.abs(localZ) < GUARD_OFFICE_DEPTH / 2 - playerRadius;
+}
+
 function getNearbyRestSpot() {
   let nearest = null;
   let nearestDistance = Infinity;
   for (const spot of benches) {
+    if (spot.requiresOfficeInterior && !isPlayerInsideGuardOffice()) continue;
     const distance = Math.hypot(spot.position.x - player.position.x, spot.position.z - player.position.z);
     if (distance < nearestDistance && distance < 2.4) {
       nearestDistance = distance;
@@ -2481,6 +2492,7 @@ function getNearbyRestSpot() {
     }
   }
   for (const spot of sleepBeds) {
+    if (spot.requiresOfficeInterior && !isPlayerInsideGuardOffice()) continue;
     const distance = Math.hypot(spot.position.x - player.position.x, spot.position.z - player.position.z);
     if (distance < nearestDistance && distance < 2.7) {
       nearestDistance = distance;
