@@ -18,6 +18,9 @@ const clock = new THREE.Clock();
 const backgroundMusic = new Audio("./assets/audio/01_ngay_truoc_cong_truong.mp3");
 backgroundMusic.loop = true;
 backgroundMusic.preload = "none";
+const cardScanSound = new Audio("./assets/audio/sfx_quet_the_sinh_vien.wav");
+cardScanSound.preload = "auto";
+cardScanSound.volume = 0.7;
 
 const WORLD = {
   entryGateZ: -21,
@@ -263,6 +266,14 @@ function syncBackgroundMusic() {
     if (!musicEnabled || !running) return;
     console.error("Không thể phát nhạc nền.", error);
     showToast("Không phát được nhạc nền. Hãy kiểm tra tệp nhạc.", "warn");
+  });
+}
+
+function playCardScanSound() {
+  cardScanSound.currentTime = 0;
+  cardScanSound.play().catch((error) => {
+    console.error("Không thể phát âm thanh soát thẻ.", error);
+    showToast("Không phát được âm thanh soát thẻ.", "warn");
   });
 }
 
@@ -1785,6 +1796,7 @@ function updateEmployees(delta) {
 
 function inspectStudent(student, assisted = false) {
   if (student.state !== "waitingEntry") return;
+  playCardScanSound();
   const valid = student.valid;
   const xp = assisted ? 8 : valid ? 30 : 12;
   const reward = assisted ? 18 : valid ? 55 : 20;
@@ -1829,6 +1841,7 @@ function alignBike(student) {
 
 function checkExit(student) {
   if (student.state !== "waitingExit") return;
+  playCardScanSound();
   recordMission("exit");
   award(28, 70, "Đã kiểm tra thẻ ra cổng.");
   setRoute(student, [{ x: WORLD.exitLaneX, z: WORLD.entryGateZ - 12 }], "leaving");
