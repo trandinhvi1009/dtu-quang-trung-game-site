@@ -15,10 +15,10 @@ const mapContext = canvasMap.getContext("2d");
 const clock = new THREE.Clock();
 
 const WORLD = {
-  entryGateZ: -17,
+  entryGateZ: -21,
   entryLaneX: -4,
   exitLaneX: 4,
-  entryStopZ: -19,
+  entryStopZ: -23,
   exitStopZ: -12,
   parkingX: 18,
   parkingZ: 11,
@@ -27,6 +27,7 @@ const WORLD = {
 };
 
 const MAP_BOUNDS = { minX: -37, maxX: 37, minZ: -38, maxZ: 58 };
+const PLAYER_HEIGHT = 1.85;
 const MAX_JUMPABLE_OBSTACLE_HEIGHT = 0.85;
 const MAX_JUMPABLE_OBSTACLE_WIDTH = 1.45;
 const MAX_JUMPABLE_OBSTACLE_SPAN = 5.5;
@@ -692,6 +693,8 @@ function containsPlayerCenter(x, z, collider) {
 function canPlayerOccupy(x, z, playerY = 0) {
   for (const collider of playerColliders) {
     if (!overlapsPlayerCollider(x, z, collider)) continue;
+    // Allow walking beneath overhead structures (e.g., gate header beams).
+    if (collider.minY !== undefined && playerY + PLAYER_HEIGHT <= collider.minY) continue;
     if (collider.jumpable && playerY >= collider.maxY - 0.02) continue;
     return false;
   }
@@ -813,7 +816,7 @@ function makeCampusNameTexture() {
   return texture;
 }
 
-function buildStoneFenceRun(axis, fixed, start, end, materials) {
+function buildStoneFenceRun(axis, fixed, start, end, materials, { skipStartPier = false, skipEndPier = false } = {}) {
   const horizontal = axis === "x";
   const length = end - start;
   const middle = (start + end) / 2;
@@ -829,6 +832,8 @@ function buildStoneFenceRun(axis, fixed, start, end, materials) {
 
   for (let along = start; along <= end + 0.01; along += 4.6) {
     const position = Math.min(along, end);
+    if (skipStartPier && Math.abs(position - start) < 0.01) continue;
+    if (skipEndPier && Math.abs(position - end) < 0.01) continue;
     makeBox(scene, 0.72, 1.76, 0.72, materials.pier, point(position, 0.88), true, true);
     makeBox(scene, 0.9, 0.14, 0.9, materials.cap, point(position, 1.79), false);
   }
@@ -847,8 +852,8 @@ function buildStonePerimeter() {
   const sideStart = -21;
   const sideEnd = 58;
   buildStoneFenceRun("x", sideStart, -37, -35, materials);
-  buildStoneFenceRun("x", sideStart, -17, -15, materials);
-  buildStoneFenceRun("x", sideStart, 15, 37, materials);
+  buildStoneFenceRun("x", sideStart, -17, -15, materials, { skipEndPier: true });
+  buildStoneFenceRun("x", sideStart, 15, 37, materials, { skipStartPier: true });
   buildStoneFenceRun("z", -37, sideStart, sideEnd, materials);
   buildStoneFenceRun("z", 37, sideStart, sideEnd, materials);
   buildStoneFenceRun("x", sideEnd, -37, 37, materials);
@@ -978,8 +983,8 @@ function buildRoadMarkings() {
   // The two lanes are labeled on the approach and inside the campus.
   const entryStripe = makeMaterial(0x6d9d65, 0.8);
   const exitStripe = makeMaterial(0xb77b5c, 0.8);
-  makeBox(scene, 3.4, 0.025, 0.3, entryStripe, [WORLD.entryLaneX, 0.04, -17], false);
-  makeBox(scene, 3.4, 0.025, 0.3, exitStripe, [WORLD.exitLaneX, 0.04, -17], false);
+  makeBox(scene, 3.4, 0.025, 0.3, entryStripe, [WORLD.entryLaneX, 0.04, WORLD.entryGateZ], false);
+  makeBox(scene, 3.4, 0.025, 0.3, exitStripe, [WORLD.exitLaneX, 0.04, WORLD.entryGateZ], false);
 }
 
 function buildFrontGate() {
@@ -987,7 +992,7 @@ function buildFrontGate() {
   const stone = makeMaterial(0xc4b79e, 0.9);
   const gold = makeMaterial(0xc8a76a, 0.5, 0.55);
   const wall = makeMaterial(0xb3aa94, 0.94);
-  const piers = [-14, -8.5, -1.2, 1.2, 8.5, 14];
+  const piers = [-15, -8.5, -1.2, 1.2, 8.5, 15];
   for (const x of piers) {
     const outer = Math.abs(x) > 10;
     const width = outer ? 1.35 : 0.88;
@@ -999,11 +1004,12 @@ function buildFrontGate() {
     makeBox(scene, 0.1, height - 0.8, 0.06, gold, [x, height / 2, WORLD.entryGateZ - 0.66], false);
   }
 
-  makeBox(scene, 5.5, 2.8, 1.05, wall, [-11.25, 1.4, WORLD.entryGateZ], true, true);
-  makeBox(scene, 5.5, 2.8, 1.05, wall, [11.25, 1.4, WORLD.entryGateZ], true, true);
-  makeBox(scene, 28, 1.2, 1.4, charcoal, [0, 6.6, WORLD.entryGateZ], true, true);
-  makeBox(scene, 28.1, 0.12, 1.5, gold, [0, 6, WORLD.entryGateZ - 0.02], false);
-  makeBox(scene, 28.1, 0.12, 1.5, gold, [0, 7.18, WORLD.entryGateZ - 0.02], false);
+  makeBox(scene, 6.5, 2.8, 1.05, wall, [-11.75, 1.4, WORLD.entryGateZ], true, true);
+  makeBox(scene, 6.5, 2.8, 1.05, wall, [11.75, 1.4, WORLD.entryGateZ], true, true);
+  // Overhead gate header sits high above ground and must not block passage underneath.
+  makeBox(scene, 30, 1.2, 1.4, charcoal, [0, 6.6, WORLD.entryGateZ], true, false);
+  makeBox(scene, 30.1, 0.12, 1.5, gold, [0, 6, WORLD.entryGateZ - 0.02], false);
+  makeBox(scene, 30.1, 0.12, 1.5, gold, [0, 7.18, WORLD.entryGateZ - 0.02], false);
 
   const gateNameMaterial = new THREE.MeshStandardMaterial({
     map: makeCampusNameTexture(),
@@ -1025,11 +1031,11 @@ function buildFrontGate() {
 
   // Keep the approach divider clear while the security office sits beside the entry lane.
   const rail = makeMaterial(0x42624f, 0.68, 0.2);
-  for (let index = 0; index < 9; index += 1) {
-    const z = -17 + index * 4.6;
+  for (let index = 0; index < 10; index += 1) {
+    const z = WORLD.entryGateZ + index * 4.54;
     const x = -13.6;
     makeBox(scene, 0.14, 1.1, 0.15, charcoal, [x, 0.55, z], false, true);
-    if (index < 8) makeBox(scene, 0.15, 0.14, 4.6, rail, [x, 0.88, z + 2.3], false, true);
+    if (index < 9) makeBox(scene, 0.15, 0.14, 4.54, rail, [x, 0.88, z + 2.27], false, true);
   }
 
   for (const lane of [
@@ -1037,12 +1043,12 @@ function buildFrontGate() {
     { x: WORLD.exitLaneX, label: "CHECK OUT", color: 0xd5a36d },
   ]) {
     const kioskMaterial = makeMaterial(0x344442, 0.54, 0.24);
-    makeBox(scene, 0.55, 1.05, 0.54, kioskMaterial, [lane.x + (lane.x < 0 ? 2.55 : -2.55), 0.52, -16.3], true, true);
-    makeBox(scene, 0.62, 0.1, 0.62, charcoal, [lane.x + (lane.x < 0 ? 2.55 : -2.55), 1.09, -16.3], true, true);
+    makeBox(scene, 0.55, 1.05, 0.54, kioskMaterial, [lane.x + (lane.x < 0 ? 2.55 : -2.55), 0.52, WORLD.entryGateZ + 1.05], true, true);
+    makeBox(scene, 0.62, 0.1, 0.62, charcoal, [lane.x + (lane.x < 0 ? 2.55 : -2.55), 1.09, WORLD.entryGateZ + 1.05], true, true);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshStandardMaterial({ color: lane.color, emissive: lane.color, emissiveIntensity: 0.6 }));
-    lamp.position.set(lane.x + (lane.x < 0 ? 2.55 : -2.55), 1.24, -16.3);
+    lamp.position.set(lane.x + (lane.x < 0 ? 2.55 : -2.55), 1.24, WORLD.entryGateZ + 1.05);
     scene.add(lamp);
-    makeBox(scene, 0.8, 0.025, 0.8, makeMaterial(0x313d37), [lane.x, 0.02, -17.8], false);
+    makeBox(scene, 0.8, 0.025, 0.8, makeMaterial(0x313d37), [lane.x, 0.02, WORLD.entryGateZ - 1.0], false);
   }
 
   const booth = new THREE.Group();
@@ -1553,7 +1559,7 @@ function spawnStudent() {
   const student = createActor({
     name,
     modelKey,
-    position: { x: WORLD.entryLaneX, z: -28 - Math.random() * 2 },
+    position: { x: WORLD.entryLaneX, z: WORLD.entryGateZ - 11 - Math.random() * 2 },
     bikeColor: bikeColors[Math.floor(Math.random() * bikeColors.length)],
     status: "arriving",
     valid: Math.random() > 0.16,
@@ -1644,7 +1650,18 @@ function updateActors(delta) {
 
 function updateEmployees(delta) {
   if (save.employees <= 0) return;
-  for (const employee of employees) employee.visual.update(delta);
+  for (const employee of employees) {
+    employee.visual.update(delta);
+    /* Di chuyển tới vị trí soát vé trước cổng */
+    if (employee.state === "toGate") {
+      if (routeActor(employee, delta)) {
+        employee.state = "staff";
+        employee.visual.setMotion("idle");
+        /* Quay mặt về phía làn vào */
+        employee.root.rotation.y = Math.PI;
+      }
+    }
+  }
   staffTimer += delta;
   const waiting = students.find((student) => student.state === "waitingEntry" && student.waitTime > 2.1);
   if (!waiting || staffTimer < 3.8) return;
@@ -1664,8 +1681,24 @@ function inspectStudent(student, assisted = false) {
   } else {
     award(xp, reward, assisted ? "Đồng đội phát hiện thẻ không hợp lệ." : "Đã từ chối thẻ không hợp lệ.");
     student.state = "rejected";
-    setRoute(student, [{ x: WORLD.entryLaneX, z: -30 }], "rejected");
+    setRoute(student, [{ x: WORLD.entryLaneX, z: WORLD.entryGateZ - 13 }], "rejected");
   }
+  advanceEntryQueue();
+}
+
+/* Khi sinh viên phía trước được xử lý, các sinh viên phía sau tự động tiến lên */
+function advanceEntryQueue() {
+  const queued = students
+    .filter((s) => s.state === "waitingEntry" || s.state === "arriving")
+    .sort((a, b) => b.root.position.z - a.root.position.z); // gần cổng trước
+  queued.forEach((student, index) => {
+    const targetZ = WORLD.entryStopZ - index * 2.3;
+    const currentZ = student.root.position.z;
+    // Chỉ di chuyển nếu sinh viên cần tiến lên (targetZ lớn hơn = gần cổng hơn)
+    if (targetZ > currentZ + 0.3) {
+      setRoute(student, [{ x: WORLD.entryLaneX, z: targetZ }], "arriving");
+    }
+  });
 }
 
 function alignBike(student) {
@@ -1684,7 +1717,7 @@ function checkExit(student) {
   if (student.state !== "waitingExit") return;
   recordMission("exit");
   award(28, 70, "Đã kiểm tra thẻ ra cổng.");
-  setRoute(student, [{ x: WORLD.exitLaneX, z: -29 }], "leaving");
+  setRoute(student, [{ x: WORLD.exitLaneX, z: WORLD.entryGateZ - 12 }], "leaving");
 }
 
 function getNearbyTarget() {
@@ -1883,20 +1916,35 @@ function handlePanelAction(event) {
   else if (button.dataset.action === "cancel-reset-progress") renderSettings();
 }
 
+/* Vị trí soát vé trước cổng cho nhân viên bảo vệ */
+const employeeGatePositions = [
+  { x: WORLD.entryLaneX + 2.0, z: WORLD.entryStopZ + 1.5 },
+  { x: WORLD.entryLaneX - 2.0, z: WORLD.entryStopZ + 1.5 },
+  { x: WORLD.entryLaneX + 3.5, z: WORLD.entryStopZ + 3.0 },
+  { x: WORLD.entryLaneX - 3.5, z: WORLD.entryStopZ + 3.0 },
+  { x: WORLD.entryLaneX + 1.5, z: WORLD.entryStopZ + 4.5 },
+  { x: WORLD.entryLaneX - 1.5, z: WORLD.entryStopZ + 4.5 },
+  { x: WORLD.entryLaneX + 3.0, z: WORLD.entryStopZ + 6.0 },
+  { x: WORLD.entryLaneX - 3.0, z: WORLD.entryStopZ + 6.0 },
+];
+
 function placeEmployees() {
   while (employees.length < save.employees) {
     const index = employees.length;
+    /* Xuất phát từ bốt bảo vệ */
+    const spawnPos = { x: -10.7, z: -12.2 };
     const employee = createActor({
       name: index === 0 ? "Bảo vệ hỗ trợ" : `Nhân viên ${index + 1}`,
       modelKey: "guard",
       isGuard: true,
-      position: { x: -8.8 - index * 1.4, z: -12.7 + index * 1.9 },
+      position: spawnPos,
       status: "staff",
     });
     employee.bike.visible = false;
-    employee.root.rotation.y = Math.PI;
-    employee.visual.setMotion("idle");
     employees.push(employee);
+    /* Di chuyển tới trước cổng để soát vé */
+    const gatePos = employeeGatePositions[index % employeeGatePositions.length];
+    setRoute(employee, [gatePos], "toGate");
   }
 }
 
@@ -2100,9 +2148,11 @@ function drawMinimap() {
   context.fillText("NHÀ XE", parkingLabel.x - 18, parkingLabel.y + 4);
   context.fillStyle = "#c7ef75";
   context.font = "9px 'DM Mono', monospace";
-  context.fillText("VÀO", toMap(-4, -18).x - 11, toMap(-4, -18).y - 5);
+  const entryLabel = toMap(WORLD.entryLaneX, WORLD.entryGateZ);
+  context.fillText("VÀO", entryLabel.x - 11, entryLabel.y - 6);
   context.fillStyle = "#dda678";
-  context.fillText("RA", toMap(4, -18).x - 5, toMap(4, -18).y - 5);
+  const exitLabel = toMap(WORLD.exitLaneX, WORLD.entryGateZ);
+  context.fillText("RA", exitLabel.x - 5, exitLabel.y - 6);
   for (const student of students) {
     const point = toMap(student.root.position.x, student.root.position.z);
     context.fillStyle = student.state === "waitingExit" ? "#e5a56e" : "#f2cb72";
