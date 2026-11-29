@@ -35,7 +35,7 @@ Nếu cổng 8080 đang được dùng, dừng ứng dụng đang dùng cổng �
 - `W A S D` hoặc các phím mũi tên: di chuyển; giữ `Shift` để chạy.
 - Chuột: quan sát; bấm vào cảnh để khóa chuột, `Esc` để mở khóa.
 - `Space`: nhảy qua chướng ngại vật thấp, hẹp; vật thể cao hoặc quá rộng vẫn chặn đường.
-- `E`: kiểm tra thẻ, căn xe vào ô, xác nhận thẻ ra cổng, hoặc ngồi/đứng dậy tại ghế gỗ tùy vị trí.
+- `E`: kiểm tra thẻ, căn xe vào ô, xác nhận thẻ ra cổng, ngồi ở ghế hoặc ngủ tại giường phòng trực.
 - `V`: chuyển góc nhìn thứ nhất/thứ ba.
 - Góc nhìn thứ ba lùi xa hơn để quan sát khu vực; sơ đồ góc phải hiển thị toàn khuôn viên.
 - `J`, `B`, `I`: mở nhiệm vụ, cửa hàng và tủ đồ.
@@ -43,6 +43,8 @@ Nếu cổng 8080 đang được dùng, dừng ứng dụng đang dùng cổng �
 - Mở **Cài đặt → Phím di chuyển** để xem hoặc gán lại phím. Nhấn vào phím muốn đổi, rồi nhấn phím mới; nhấn `Esc` để hủy. Lựa chọn được lưu riêng trên trình duyệt đang chơi.
 
 Tiến trình, tiền và vật phẩm được lưu cục bộ trong trình duyệt.
+
+Một ngày trong game kéo dài 12 phút thời gian thực. Đồng hồ, trời sáng/tối, mặt trời, mặt trăng và đèn khuôn viên thay đổi theo thời gian. Từ 18:30 đến trước 06:00, có thể đến giường trong phòng trực để ngủ và chuyển thẳng sang 06:00 ngày hôm sau. Ngày và giờ trong game được lưu cục bộ cùng tiến trình.
 
 ## Tài nguyên
 
