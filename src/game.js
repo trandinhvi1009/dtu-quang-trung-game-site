@@ -31,16 +31,20 @@ const WORLD = {
   exitLaneX: 4,
   entryStopZ: -23,
   exitStopZ: -12,
-  parkingX: 25,
-  parkingZ: 11,
-  parkingWidth: 20,
-  parkingDepth: 25,
+  parkingX: 0,
+  parkingZ: 35,
+  parkingWidth: 26,
+  parkingDepth: 20,
 };
+const PARKING_COLUMNS = 7;
+const PARKING_ROWS = 2;
+const PARKING_SLOT_COUNT = PARKING_COLUMNS * PARKING_ROWS;
+const PARKING_SLOT_SPACING = 3.05;
 
-const GUARD_OFFICE_POSITION = { x: -10.98, z: -17.25 };
+const GUARD_OFFICE_POSITION = { x: -14, z: -12 };
 const GUARD_OFFICE_WIDTH = 5.6;
 const GUARD_OFFICE_DEPTH = 5.4;
-const MAP_BOUNDS = { minX: -37, maxX: 37, minZ: -38, maxZ: 58 };
+const MAP_BOUNDS = { minX: -37, maxX: 37, minZ: -38, maxZ: 68 };
 const PLAYER_HEIGHT = 1.85;
 const MAX_JUMPABLE_OBSTACLE_HEIGHT = 0.85;
 const MAX_JUMPABLE_OBSTACLE_WIDTH = 1.45;
@@ -49,6 +53,10 @@ const GAME_MINUTES_PER_DAY = 24 * 60;
 const GAME_MINUTES_PER_REAL_SECOND = 2;
 const MORNING_MINUTE = 6 * 60;
 const SLEEP_START_MINUTE = 18 * 60 + 30;
+const MORNING_CLASS_START_MINUTE = 7 * 60 + 30;
+const MORNING_CLASS_END_MINUTE = 11 * 60 + 30;
+const AFTERNOON_CLASS_START_MINUTE = MORNING_CLASS_END_MINUTE;
+const AFTERNOON_CLASS_END_MINUTE = 17 * 60 + 30;
 const WORLD_TIME_KEYFRAMES = [
   { minute: 0, sky: 0x101827, fog: 0x1b2533, skyLight: 0x7d8fb1, groundLight: 0x202530, ambient: 0.4, sun: 0, moon: 0.34, sunColor: 0x7188b0 },
   { minute: 300, sky: 0x283248, fog: 0x33394b, skyLight: 0x8999b7, groundLight: 0x292a32, ambient: 0.48, sun: 0, moon: 0.3, sunColor: 0x8292b4 },
@@ -486,6 +494,7 @@ let officeDoorAngle = 0;
 let player;
 let playerVisual;
 let playerGear;
+let schoolTemplate;
 let seatedVisual;
 let seatedGear;
 let pointerLocked = false;
@@ -691,6 +700,7 @@ function beginShift() {
   running = true;
   syncBackgroundMusic();
   showGameHud();
+  spawnTimer = 10.5 + Math.random() * 4.5;
   spawnStudent();
   renderer.domElement.focus();
   renderer.domElement.requestPointerLock?.();
@@ -835,8 +845,8 @@ function renderPanel(kind) {
   if (kind === "shop") content.innerHTML = renderShop();
   else if (kind === "inventory") content.innerHTML = renderInventory();
   else if (kind === "settings") renderSettings();
-  else content.innerHTML = `${missions.map(missionMarkup).join("")}<button class="button button-quiet" data-action="call-students">☀ &nbsp; BẮT ĐẦU TAN HỌC · GỌI SINH VIÊN LẤY XE</button>
-    <p class="section-label" style="margin-top:17px">NHỊP CA TRỰC</p><div class="staff-status"><strong>Cổng trước · hai làn riêng</strong><p>Làn trái dành cho sinh viên vào trường. Làn phải dành cho sinh viên dắt xe ra cổng sau giờ học. Đi bộ đến gần và nhấn ${getKeyBindingLabel("interact")} để xử lý từng lượt.</p></div>`;
+  else content.innerHTML = `${missions.map(missionMarkup).join("")}<button class="button button-quiet" data-action="call-students">☀ &nbsp; GỌI SINH VIÊN LẤY XE · ĐÚNG GIỜ TAN HỌC</button>
+    <p class="section-label" style="margin-top:17px">NHỊP CA TRỰC</p><div class="staff-status"><strong>Cổng trước · hai làn riêng</strong><p>Làn trái dành cho sinh viên vào trường. Làn phải dành cho sinh viên dắt xe ra cổng sau giờ học. Ca sáng: 07:30–11:30; ca chiều nhận sinh viên sau 11:30 và tan học lúc 17:30. Sau 17:30 không có lượt vào mới. Đi bộ đến gần và nhấn ${getKeyBindingLabel("interact")} để xử lý từng lượt.</p></div>`;
 }
 
 function renderKeyBindingSection(section) {
@@ -1272,7 +1282,7 @@ function buildStonePerimeter() {
     iron: makeMaterial(0x414945, 0.56, 0.48),
   };
   const sideStart = -21;
-  const sideEnd = 58;
+  const sideEnd = MAP_BOUNDS.maxZ;
   buildStoneFenceRun("x", sideStart, -37, -35, materials);
   buildStoneFenceRun("x", sideStart, -17, -15, materials, { skipEndPier: true });
   buildStoneFenceRun("x", sideStart, 15, 37, materials, { skipStartPier: true });
@@ -1313,10 +1323,11 @@ function addSign(parent, text, subtitle, width, position, background) {
   return sign;
 }
 
-function addNightLight(parent, color, intensity, distance, position) {
+function addNightLight(parent, color, intensity, distance, position, bulbMaterial = null) {
   const light = new THREE.PointLight(color, 0, distance, 2);
   light.position.set(position[0], position[1], position[2]);
   light.userData.nightIntensity = intensity;
+  light.userData.bulbMaterial = bulbMaterial;
   parent.add(light);
   nightLights.push(light);
   return light;
@@ -1386,10 +1397,12 @@ function buildCampus() {
   starField.frustumCulled = false;
   scene.add(starField);
 
+  const groundTexture = makePlaneTexture("#7f827d", "#a4a59f", 79);
+  groundTexture.repeat.set(10, 10);
   const groundMaterial = new THREE.MeshStandardMaterial({
-    color: 0x81907a,
-    map: makePlaneTexture("#75846e", "#ced2ad", 79),
-    roughness: 1,
+    color: 0xffffff,
+    map: groundTexture,
+    roughness: 0.98,
   });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 180), groundMaterial);
   ground.rotation.x = -Math.PI / 2;
@@ -1397,10 +1410,12 @@ function buildCampus() {
   ground.receiveShadow = true;
   scene.add(ground);
 
+  const roadTexture = makePlaneTexture("#747773", "#a0a19a", 19);
+  roadTexture.repeat.set(8, 8);
   const roadMaterial = new THREE.MeshStandardMaterial({
-    color: 0x787e7a,
-    map: makePlaneTexture("#555d5d", "#a3a29a", 19),
-    roughness: 0.94,
+    color: 0xffffff,
+    map: roadTexture,
+    roughness: 0.98,
   });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(25, 115), roadMaterial);
   road.rotation.x = -Math.PI / 2;
@@ -1408,12 +1423,26 @@ function buildCampus() {
   road.receiveShadow = true;
   scene.add(road);
 
-  const paving = makeMaterial(0xb4b6a8, 0.94);
-  const raisedPaving = new THREE.Mesh(new THREE.PlaneGeometry(62, 16), paving);
-  raisedPaving.rotation.x = -Math.PI / 2;
-  raisedPaving.position.set(0, -0.01, 39);
-  raisedPaving.receiveShadow = true;
-  scene.add(raisedPaving);
+  const concreteTexture = makePlaneTexture("#777a76", "#a4a59f", 31);
+  concreteTexture.repeat.set(3, 1);
+  const concreteMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: concreteTexture,
+    roughness: 0.98,
+  });
+  const concreteApron = new THREE.Mesh(new THREE.PlaneGeometry(62, 16), concreteMaterial);
+  concreteApron.rotation.x = -Math.PI / 2;
+  concreteApron.position.set(0, 0.002, -9);
+  concreteApron.receiveShadow = true;
+  scene.add(concreteApron);
+
+  const expansionJoint = makeMaterial(0x5c605c, 0.98);
+  for (let x = -24; x <= 24; x += 8) {
+    makeBox(scene, 0.035, 0.008, 15.8, expansionJoint, [x, 0.008, -9], false);
+  }
+  for (let z = -15; z <= -3; z += 4) {
+    makeBox(scene, 61.8, 0.008, 0.035, expansionJoint, [0, 0.008, z], false);
+  }
 
   buildRoadMarkings();
   buildStonePerimeter();
@@ -1445,25 +1474,31 @@ function buildFrontGate() {
   const charcoal = makeMaterial(0x293533, 0.58, 0.38);
   const stone = makeMaterial(0xc4b79e, 0.9);
   const gold = makeMaterial(0xc8a76a, 0.5, 0.55);
-  const wall = makeMaterial(0xb3aa94, 0.94);
-  const piers = [-15, -8.5, -1.2, 1.2, 8.5, 15];
-  for (const x of piers) {
-    const outer = Math.abs(x) > 10;
-    const width = outer ? 1.35 : 0.88;
-    const height = outer ? 7.4 : 7;
-    makeBox(scene, width, height, 1.25, stone, [x, height / 2, WORLD.entryGateZ], true, true);
-    makeBox(scene, width + 0.22, 0.32, 1.48, gold, [x, 0.16, WORLD.entryGateZ], false);
-    makeBox(scene, width + 0.22, 0.2, 1.48, gold, [x, height - 0.1, WORLD.entryGateZ], false);
-    makeBox(scene, width + 0.32, 0.22, 1.58, stone, [x, height + 0.08, WORLD.entryGateZ], false);
-    makeBox(scene, 0.1, height - 0.8, 0.06, gold, [x, height / 2, WORLD.entryGateZ - 0.66], false);
+  const wall = makeMaterial(0x9b947f, 0.94);
+  const cap = makeMaterial(0xd0c3a4, 0.82);
+  const pierWidth = 1.6;
+  const pierHeight = 7.9;
+  const pierDepth = 1.25;
+  const pierX = 10.5;
+  const gateWidth = pierX * 2 + pierWidth;
+  for (const x of [-pierX, pierX]) {
+    makeBox(scene, pierWidth, pierHeight, pierDepth, stone, [x, pierHeight / 2, WORLD.entryGateZ], true, true);
+    makeBox(scene, pierWidth + 0.22, 0.32, pierDepth + 0.23, gold, [x, 0.16, WORLD.entryGateZ], false);
+    makeBox(scene, pierWidth + 0.22, 0.2, pierDepth + 0.23, gold, [x, pierHeight - 0.1, WORLD.entryGateZ], false);
+    makeBox(scene, pierWidth + 0.32, 0.22, pierDepth + 0.33, stone, [x, pierHeight + 0.08, WORLD.entryGateZ], false);
+    makeBox(scene, 0.1, pierHeight - 0.8, 0.06, gold, [x, pierHeight / 2, WORLD.entryGateZ - 0.66], false);
   }
 
-  makeBox(scene, 6.5, 2.8, 1.05, wall, [-11.75, 1.4, WORLD.entryGateZ], true, true);
-  makeBox(scene, 6.5, 2.8, 1.05, wall, [11.75, 1.4, WORLD.entryGateZ], true, true);
-  // Overhead gate header sits high above ground and must not block passage underneath.
-  makeBox(scene, 30, 1.2, 1.4, charcoal, [0, 6.6, WORLD.entryGateZ], true, false);
-  makeBox(scene, 30.1, 0.12, 1.5, gold, [0, 6, WORLD.entryGateZ - 0.02], false);
-  makeBox(scene, 30.1, 0.12, 1.5, gold, [0, 7.18, WORLD.entryGateZ - 0.02], false);
+  const wallWingLength = 15 - pierX - pierWidth / 2;
+  for (const side of [-1, 1]) {
+    const wingX = side * (pierX + pierWidth / 2 + wallWingLength / 2);
+    makeBox(scene, wallWingLength, 0.78, 1.05, wall, [wingX, 0.39, WORLD.entryGateZ], false, true);
+    makeBox(scene, wallWingLength + 0.18, 0.14, 1.22, cap, [wingX, 0.85, WORLD.entryGateZ], false);
+  }
+
+  makeBox(scene, gateWidth, 2.6, 1.4, charcoal, [0, 6.6, WORLD.entryGateZ], true, false);
+  makeBox(scene, gateWidth + 0.2, 0.12, 1.5, gold, [0, 5.3, WORLD.entryGateZ - 0.02], false);
+  makeBox(scene, gateWidth + 0.2, 0.12, 1.5, gold, [0, 7.78, WORLD.entryGateZ - 0.02], false);
 
   const gateNameMaterial = new THREE.MeshStandardMaterial({
     map: makeCampusNameTexture(),
@@ -1474,23 +1509,8 @@ function buildFrontGate() {
   gateName.rotation.y = Math.PI;
   scene.add(gateName);
 
-  addSign(scene, "CỔNG VÀO", "SINH VIÊN · CHECK IN", 4.8, [WORLD.entryLaneX, 4.3, WORLD.entryGateZ - 0.74], "#173a36");
-  addSign(scene, "CỔNG RA", "TAN HỌC · CHECK OUT", 4.8, [WORLD.exitLaneX, 4.3, WORLD.entryGateZ - 0.74], "#443a30");
-
-  for (const lane of [
-    { x: WORLD.entryLaneX, label: "CHECK IN", color: 0x9aca74 },
-    { x: WORLD.exitLaneX, label: "CHECK OUT", color: 0xd5a36d },
-  ]) {
-    const kioskMaterial = makeMaterial(0x344442, 0.54, 0.24);
-    const kioskX = lane.x + (lane.x < 0 ? 2.55 : -2.55);
-    const kioskZ = WORLD.entryGateZ + 1.05;
-    makeBox(scene, 0.55, 1.05, 0.54, kioskMaterial, [kioskX, 0.52, kioskZ], true, true);
-    makeBox(scene, 0.62, 0.1, 0.62, charcoal, [kioskX, 1.09, kioskZ], true, true);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshStandardMaterial({ color: lane.color, emissive: lane.color, emissiveIntensity: 0.6 }));
-    lamp.position.set(kioskX, 1.24, kioskZ);
-    scene.add(lamp);
-    addNightLight(scene, 0xffd28a, 2.2, 12, [kioskX, 1.8, kioskZ]);
-    makeBox(scene, 0.8, 0.025, 0.8, makeMaterial(0x313d37), [lane.x, 0.02, WORLD.entryGateZ - 1.0], false);
+  for (const laneX of [WORLD.entryLaneX, WORLD.exitLaneX]) {
+    makeBox(scene, 0.8, 0.025, 0.8, makeMaterial(0x313d37), [laneX, 0.02, WORLD.entryGateZ - 1.0], false);
   }
 }
 
@@ -1656,6 +1676,102 @@ function buildGuardOffice() {
 }
 
 function buildSchoolBuilding() {
+  if (schoolTemplate) {
+    const source = schoolTemplate.getObjectByName("Main_6Story_Rounded_U_Building");
+    const entrance = schoolTemplate.getObjectByName("Main_Entrance_Gate");
+    if (!source || !entrance) {
+      throw new Error("Model trường thiếu khối Main_6Story_Rounded_U_Building hoặc Main_Entrance_Gate.");
+    }
+
+    schoolTemplate.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(source);
+    const entranceBounds = new THREE.Box3().setFromObject(entrance);
+    const dimensions = bounds.getSize(new THREE.Vector3());
+    const scale = Math.min(
+      0.66,
+      (MAP_BOUNDS.maxX - MAP_BOUNDS.minX - 10) / dimensions.x,
+      70 / dimensions.z,
+    );
+    const entranceCenter = entranceBounds.getCenter(new THREE.Vector3());
+    const buildingCenter = bounds.getCenter(new THREE.Vector3());
+    const rotationY = entranceCenter.z > buildingCenter.z ? Math.PI : 0;
+    const rotatedEntrance = entranceCenter.applyAxisAngle(new THREE.Vector3(0, 1, 0), rotationY);
+    const building = new THREE.Group();
+    building.name = "DuyTanRoundedUSchool";
+    building.rotation.y = rotationY;
+    building.scale.setScalar(scale);
+    building.position.set(-rotatedEntrance.x * scale, 0, WORLD.entryGateZ - rotatedEntrance.z * scale);
+    scene.add(building);
+
+    building.updateMatrixWorld(true);
+    const sourceToWorld = building.matrixWorld.clone().multiply(source.matrixWorld.clone().invert());
+    const colliderParts = [
+      "Left_Wing_6F",
+      "Right_Wing_6F",
+      "Rear_Base_Wing_6F",
+      "Rounded_Corner_BackLeft_6F",
+      "Rounded_Corner_BackRight_6F",
+    ];
+    for (const name of colliderParts) {
+      const part = source.getObjectByName(name);
+      if (!part) throw new Error(`Model trường thiếu phần va chạm ${name}.`);
+      const partBounds = new THREE.Box3().setFromObject(part).applyMatrix4(sourceToWorld);
+      playerColliders.push({
+        kind: "box",
+        minX: partBounds.min.x,
+        maxX: partBounds.max.x,
+        minY: partBounds.min.y,
+        maxY: partBounds.max.y,
+        minZ: partBounds.min.z,
+        maxZ: partBounds.max.z,
+        jumpable: false,
+      });
+    }
+    source.traverse((object) => {
+      if (object.name !== "Bridge_Support_Column" && object.name !== "Bridge_Pier_Plinth") return;
+      const supportBounds = new THREE.Box3().setFromObject(object).applyMatrix4(sourceToWorld);
+      if (supportBounds.isEmpty()) return;
+      playerColliders.push({
+        kind: "box",
+        minX: supportBounds.min.x,
+        maxX: supportBounds.max.x,
+        minY: supportBounds.min.y,
+        maxY: supportBounds.max.y,
+        minZ: supportBounds.min.z,
+        maxZ: supportBounds.max.z,
+        jumpable: false,
+      });
+    });
+
+    const batches = new Map();
+    const sourceInverse = source.matrixWorld.clone().invert();
+    source.traverse((object) => {
+      if (!object.isMesh || !object.visible) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      const key = `${object.geometry.uuid}:${materials.map((material) => material.uuid).join(",")}:${object.renderOrder}`;
+      let batch = batches.get(key);
+      if (!batch) {
+        batch = { geometry: object.geometry, material: object.material, renderOrder: object.renderOrder, transforms: [] };
+        batches.set(key, batch);
+      }
+      batch.transforms.push(sourceInverse.clone().multiply(object.matrixWorld));
+    });
+
+    for (const [index, batch] of [...batches.values()].entries()) {
+      const instances = new THREE.InstancedMesh(batch.geometry, batch.material, batch.transforms.length);
+      instances.name = `DuyTanSchoolBatch${index}`;
+      instances.renderOrder = batch.renderOrder;
+      instances.castShadow = true;
+      instances.receiveShadow = true;
+      instances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      batch.transforms.forEach((transform, instanceIndex) => instances.setMatrixAt(instanceIndex, transform));
+      instances.instanceMatrix.needsUpdate = true;
+      building.add(instances);
+    }
+    schoolTemplate = null;
+    return;
+  }
+
   const facade = makeMaterial(0xc7c0ad, 0.93);
   const warmStone = makeMaterial(0xa89b81, 0.92);
   const glass = new THREE.MeshStandardMaterial({ color: 0x38585b, roughness: 0.25, metalness: 0.3 });
@@ -1715,12 +1831,12 @@ function buildSchoolBuilding() {
 }
 
 function buildParkingShelter() {
-  const steel = makeMaterial(0x42534f, 0.52, 0.48);
-  const roof = makeMaterial(0x445752, 0.48, 0.28);
   const concrete = makeMaterial(0x9fa397, 0.92);
   const line = makeMaterial(0xd9c374, 0.72);
+  const parkingTexture = makePlaneTexture("#777a76", "#a1a29c", 27);
+  parkingTexture.repeat.set(3, 3);
   const lot = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.parkingWidth, WORLD.parkingDepth), new THREE.MeshStandardMaterial({
-    color: 0x777c75, map: makePlaneTexture("#686d69", "#a7a48f", 27), roughness: 0.94,
+    color: 0xffffff, map: parkingTexture, roughness: 0.98,
   }));
   lot.rotation.x = -Math.PI / 2;
   lot.position.set(WORLD.parkingX, 0.015, WORLD.parkingZ);
@@ -1733,27 +1849,15 @@ function buildParkingShelter() {
   makeBox(scene, 0.35, 0.19, curbDepth, concrete, [WORLD.parkingX - WORLD.parkingWidth / 2 - 0.17, 0.1, WORLD.parkingZ], false);
   makeBox(scene, 0.35, 0.19, curbDepth, concrete, [WORLD.parkingX + WORLD.parkingWidth / 2 + 0.17, 0.1, WORLD.parkingZ], false);
 
-  for (const xOffset of [-10.2, -5.1, 0, 5.1, 10.2]) {
-    for (const zOffset of [-10.2, 10.2]) {
-      makeBox(scene, 0.24, 5.5, 0.24, steel, [WORLD.parkingX + xOffset, 2.75, WORLD.parkingZ + zOffset], true, true);
-    }
+  for (let slot = 0; slot < PARKING_SLOT_COUNT; slot += 1) {
+    const { x, z } = getParkingSlotPosition(slot);
+    makeBox(scene, 2.4, 0.004, 0.08, line, [x, 0.018, z - 1.5], false);
+    makeBox(scene, 0.08, 0.004, 3, line, [x - 1.2, 0.018, z], false);
+    makeBox(scene, 0.08, 0.004, 3, line, [x + 1.2, 0.018, z], false);
   }
-  makeBox(scene, WORLD.parkingWidth + 1.2, 0.38, WORLD.parkingDepth - 2.4, roof, [WORLD.parkingX, 5.43, WORLD.parkingZ], true);
-  const awning = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.parkingWidth + 1, WORLD.parkingDepth - 2.6), new THREE.MeshStandardMaterial({ color: 0x728078, transparent: true, opacity: 0.16, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.22 }));
-  awning.rotation.x = -Math.PI / 2;
-  awning.position.set(WORLD.parkingX, 5.64, WORLD.parkingZ);
-  scene.add(awning);
-
-  for (let row = 0; row < 2; row += 1) {
-    for (let slot = 0; slot < 5; slot += 1) {
-      const x = WORLD.parkingX - 7 + slot * 3.05;
-      const z = WORLD.parkingZ - 4.7 + row * 8.5;
-      makeBox(scene, 2.4, 0.004, 0.08, line, [x, 0.018, z - 1.5], false);
-      makeBox(scene, 0.08, 0.004, 3, line, [x - 1.2, 0.018, z], false);
-      makeBox(scene, 0.08, 0.004, 3, line, [x + 1.2, 0.018, z], false);
-    }
-  }
-  addSign(scene, "NHÀ XE SINH VIÊN", "KẺ VẠCH · KHÓA CỔ · ĐỂ XE ĐÚNG Ô", 14, [WORLD.parkingX, 4.28, WORLD.parkingZ - WORLD.parkingDepth / 2 + 1.9], "#2a403b");
+  makeBox(scene, 0.58, 0.5, 7.6, concrete, [14.6, 0.25, WORLD.parkingZ], false, true);
+  const parkingSign = addSign(scene, "NHÀ XE SINH VIÊN", "KẺ VẠCH · KHÓA CỔ · ĐỂ XE ĐÚNG Ô", 7, [14.6, 1.45, WORLD.parkingZ], "#2a403b");
+  parkingSign.rotation.y = -Math.PI / 2;
 }
 
 function createTree(x, z, scale = 1) {
@@ -1781,8 +1885,8 @@ function createTree(x, z, scale = 1) {
 }
 
 function buildLandscaping() {
-  const planter = makeMaterial(0x9f9e89, 0.94);
-  const grass = makeMaterial(0x536d50, 0.96);
+  const planter = makeMaterial(0x858681, 0.94);
+  const treePlanter = makeMaterial(0x747772, 0.92);
   const benchWood = makeMaterial(0x795b43, 0.88);
   const benchMetal = makeMaterial(0x46534d, 0.6, 0.34);
   const flowerSoil = makeMaterial(0x544d3d, 0.98);
@@ -1794,31 +1898,45 @@ function buildLandscaping() {
   const petalGeometry = new THREE.IcosahedronGeometry(0.12, 0);
   const centerGeometry = new THREE.SphereGeometry(0.055, 8, 6);
   const leafGeometry = new THREE.SphereGeometry(0.12, 8, 6);
-  for (const [x, z, width, depth] of [
-    [-17, -2, 4.2, 10], [-19, 15, 4.1, 10],
-    [-29, 5, 5, 6], [-25, 28, 8, 4],
-  ]) {
-    makeBox(scene, width, 0.42, depth, planter, [x, 0.21, z], false, true);
-    makeBox(scene, width - 0.28, 0.13, depth - 0.28, grass, [x, 0.48, z], false);
-  }
-  for (const [x, z, scale] of [
+  const treeLocations = [
     [-17, -2, 1.25], [17, -4, 1.2], [-19, 15, 1.3], [-29, 5, 1.2],
     [-23, 38, 1.5], [23, 38, 1.5], [-34, 19, 1.3], [34, 31, 1.25], [-34, -12, 1.1], [34, -9, 1.2],
     [-29, -4, 1.05], [29, -6, 1.12], [-28, 26, 1.12], [28, 29, 1.08],
-  ]) createTree(x, z, scale);
+  ];
+  for (const [x, z, scale] of treeLocations) {
+    const potSize = 2.4;
+    const potHeight = 0.48;
+    const wall = 0.16;
+    const innerSize = potSize - wall * 2;
+    makeBox(scene, potSize, potHeight, wall, treePlanter, [x, potHeight / 2, z - potSize / 2 + wall / 2], false, true);
+    makeBox(scene, potSize, potHeight, wall, treePlanter, [x, potHeight / 2, z + potSize / 2 - wall / 2], false, true);
+    makeBox(scene, wall, potHeight, innerSize, treePlanter, [x - potSize / 2 + wall / 2, potHeight / 2, z], false, true);
+    makeBox(scene, wall, potHeight, innerSize, treePlanter, [x + potSize / 2 - wall / 2, potHeight / 2, z], false, true);
+    const soil = new THREE.Mesh(new THREE.PlaneGeometry(innerSize, innerSize), flowerSoil);
+    soil.rotation.x = -Math.PI / 2;
+    soil.position.set(x, potHeight - 0.015, z);
+    soil.receiveShadow = true;
+    scene.add(soil);
+    createTree(x, z, scale);
+  }
 
-  for (const [x, z] of [[-11, 8], [5, 15], [-7, 25], [25, 25], [-18, 31], [18, 31]]) {
+  for (const { x, z, yaw } of [
+    { x: -16.5, z: 28, yaw: Math.PI / 2 },
+    { x: -16.5, z: 42, yaw: Math.PI / 2 },
+    { x: 16.5, z: 28, yaw: -Math.PI / 2 },
+    { x: 16.5, z: 42, yaw: -Math.PI / 2 },
+  ]) {
     const bench = new THREE.Group();
     for (let index = 0; index < 4; index += 1) makeBox(bench, 0.15, 0.12, 1.8, benchWood, [-0.22 + index * 0.15, 0.57, 0], false);
     makeBox(bench, 0.12, 0.72, 0.12, benchMetal, [-0.63, 0.36, -0.65], false);
     makeBox(bench, 0.12, 0.72, 0.12, benchMetal, [-0.63, 0.36, 0.65], false);
     makeBox(bench, 0.12, 0.43, 1.8, benchWood, [-0.55, 0.91, 0], false);
     bench.position.set(x, 0, z);
-    bench.rotation.y = Math.PI / 2;
+    bench.rotation.y = Math.PI / 2 - yaw;
     scene.add(bench);
     benches.push({
       position: new THREE.Vector3(x, 0, z),
-      rotation: 0,
+      rotation: yaw,
       label: "Ghế sân trường",
       type: "GHẾ GỖ · KHU NGHỈ",
     });
@@ -1862,12 +1980,29 @@ function buildLandscaping() {
 function buildCampusDetails() {
   const white = makeMaterial(0xe1dfd0, 0.78);
   const pole = makeMaterial(0x56635d, 0.46, 0.45);
-  for (const [x, z] of [[-24, -13], [24, -13], [-25, 19], [35, 26], [-13, 32], [13, 32]]) {
+  const lampLocations = [
+    [-9, -13], [9, -13],
+    [-9, 3], [9, 3],
+    [-9, 19], [9, 19],
+    [-15, 25], [15, 25],
+    [-15, 45], [15, 45],
+  ];
+  for (const [x, z] of lampLocations) {
+    makeCylinder(scene, 0.17, 0.2, 0.3, pole, [x, 0.15, z], 12);
     makeCylinder(scene, 0.055, 0.07, 6.2, pole, [x, 3.1, z], 10);
     addPlayerCircleCollider(x, z, 0.14, 6.3);
     const head = makeBox(scene, 0.6, 0.13, 0.26, white, [x, 6.15, z], false);
     head.rotation.z = -0.1;
-    addNightLight(scene, 0xffdfae, 1.15, 15, [x, 5.9, z]);
+    const bulbMaterial = new THREE.MeshStandardMaterial({
+      color: 0xd7c99e,
+      emissive: 0xffd28a,
+      emissiveIntensity: 0,
+      roughness: 0.34,
+    });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), bulbMaterial);
+    bulb.position.set(x, 5.98, z);
+    scene.add(bulb);
+    addNightLight(scene, 0xffdfae, 1.15, 15, [x, 5.9, z], bulbMaterial);
   }
 }
 
@@ -2288,7 +2423,24 @@ function routeActor(actor, delta) {
   return false;
 }
 
+function isStudentEntryWindow(minutes) {
+  return (minutes >= MORNING_CLASS_START_MINUTE && minutes < MORNING_CLASS_END_MINUTE)
+    || (minutes >= AFTERNOON_CLASS_START_MINUTE && minutes < AFTERNOON_CLASS_END_MINUTE);
+}
+
+function isClassDismissalTime(minutes) {
+  return minutes === MORNING_CLASS_END_MINUTE || minutes === AFTERNOON_CLASS_END_MINUTE;
+}
+
+function getEntryScheduleMessage(minutes) {
+  if (minutes < MORNING_CLASS_START_MINUTE) return "Lượt vào học tiếp theo bắt đầu lúc 07:30.";
+  if (minutes < MORNING_CLASS_END_MINUTE) return "Đang trong giờ vào học ca sáng.";
+  if (minutes < AFTERNOON_CLASS_END_MINUTE) return "Ca chiều đang diễn ra. Sinh viên chỉ tan học lúc 17:30.";
+  return "Đã hết giờ vào học hôm nay. Sinh viên trở lại lúc 07:30 ngày mai.";
+}
+
 function spawnStudent() {
+  if (!isStudentEntryWindow(save.gameMinutes)) return;
   const waitingCount = students.filter((student) => student.state === "waitingEntry" || student.state === "arriving").length;
   if (waitingCount >= 3 || students.length >= 9) return;
   const name = studentNames[Math.floor(Math.random() * studentNames.length)];
@@ -2302,46 +2454,67 @@ function spawnStudent() {
     valid: Math.random() > 0.16,
   });
   student.card = `DTU-24${String(1000 + Math.floor(Math.random() * 8999))}`;
-  student.slot = nextBikeSlot++ % 10;
+  student.slot = nextBikeSlot++ % PARKING_SLOT_COUNT;
   const queueOffset = waitingCount * 2.3;
   setRoute(student, [{ x: WORLD.entryLaneX, z: WORLD.entryStopZ - queueOffset }], "arriving");
   students.push(student);
 }
 
+function getParkingSlotPosition(slot) {
+  const column = slot % PARKING_COLUMNS;
+  const row = Math.floor(slot / PARKING_COLUMNS);
+  const firstColumnX = WORLD.parkingX - ((PARKING_COLUMNS - 1) * PARKING_SLOT_SPACING) / 2;
+  return {
+    x: firstColumnX + column * PARKING_SLOT_SPACING,
+    z: WORLD.parkingZ - 4.7 + row * 8.5,
+  };
+}
+
 function nextParkingPosition(student) {
-  const slot = student.slot;
-  const column = slot % 5;
-  const row = Math.floor(slot / 5);
-  return { x: WORLD.parkingX - 6.7 + column * 3.05, z: WORLD.parkingZ - 4.7 + row * 8.5 };
+  return getParkingSlotPosition(student.slot);
 }
 
 function sendToParking(student) {
   const parking = nextParkingPosition(student);
   setRoute(student, [
-    { x: WORLD.entryLaneX, z: 2 },
-    { x: 8.5, z: 4.2 },
+    { x: WORLD.entryLaneX, z: -9 },
+    { x: 0, z: 8 },
+    { x: 0, z: 18 },
     parking,
   ], "toParking");
 }
 
-function startStudentDeparture() {
-  const parked = students.filter((student) => student.state === "parked");
-  if (!parked.length) {
-    showToast("Chưa có xe trong nhà xe. Hãy kiểm tra thẻ vào và xếp xe trước.", "warn");
+function startStudentDeparture(automatic = false) {
+  if (!automatic && !isClassDismissalTime(save.gameMinutes)) {
+    showToast("Chưa đến giờ tan học. Ca chiều chỉ được ra cổng lúc 17:30.", "warn");
     return;
   }
-  parked.forEach((student, index) => {
+  const departing = students.filter((student) => ["parked", "needsParking", "toParking"].includes(student.state));
+  if (!departing.length) {
+    if (!automatic) showToast("Chưa có xe trong nhà xe. Hãy kiểm tra thẻ vào và xếp xe trước.", "warn");
+    return;
+  }
+  departing.forEach((student, index) => {
     student.visual.root.visible = true;
     student.bike.rotation.y = 0;
     const laneOffset = index * 2.1;
     setRoute(student, [
-      { x: 8, z: 3 + laneOffset },
+      { x: 0, z: 12 + laneOffset },
       { x: WORLD.exitLaneX, z: -5 - laneOffset },
       { x: WORLD.exitLaneX, z: WORLD.exitStopZ - laneOffset },
     ], "toExit");
   });
-  showToast(`${parked.length} sinh viên đang dắt xe đến làn ra.`);
-  closePanel();
+  showToast(automatic
+    ? `Đến giờ tan học · ${departing.length} sinh viên đang dắt xe đến làn ra.`
+    : `${departing.length} sinh viên đang dắt xe đến làn ra.`);
+  if (!automatic) closePanel();
+}
+
+function redirectPendingEntriesAfterClass() {
+  for (const student of students) {
+    if (student.state !== "arriving" && student.state !== "waitingEntry") continue;
+    setRoute(student, [{ x: WORLD.entryLaneX, z: WORLD.entryGateZ - 13 }], "rejected");
+  }
 }
 
 function finishActor(actor) {
@@ -2408,6 +2581,12 @@ function updateEmployees(delta) {
 
 function inspectStudent(student, assisted = false) {
   if (student.state !== "waitingEntry") return;
+  if (!isStudentEntryWindow(save.gameMinutes)) {
+    setRoute(student, [{ x: WORLD.entryLaneX, z: WORLD.entryGateZ - 13 }], "rejected");
+    showToast("Đã hết giờ vào học. Sinh viên không được vào sau 17:30.", "warn");
+    advanceEntryQueue();
+    return;
+  }
   playCardScanSound();
   const valid = student.valid;
   const xp = assisted ? 8 : valid ? 30 : 12;
@@ -3104,30 +3283,28 @@ function drawMinimap() {
     context.fillRect(topLeft.x, topLeft.y, rectWidth * scaleX, rectDepth * scaleZ);
   };
 
-  drawWorldRect(0, 18.5, 74, 79, "#3e4745");
+  drawWorldRect(0, 15, 74, 106, "#3e4745");
   drawWorldRect(0, (MAP_BOUNDS.minZ + MAP_BOUNDS.maxZ) / 2, 25, MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ, "#59615d");
-  drawWorldRect(0, 48, 70, 13, "#77796f");
-  drawWorldRect(0, 48, 25, 15, "#626a62");
+  drawWorldRect(-25, 23, 12, 47, "#77796f");
+  drawWorldRect(25, 23, 12, 47, "#77796f");
+  drawWorldRect(0, 58.5, 38.5, 11.1, "#77796f");
   drawWorldRect(WORLD.parkingX, WORLD.parkingZ, WORLD.parkingWidth, WORLD.parkingDepth, "#827c65");
-  const campusTop = toMap(-37, 58);
+  const campusTop = toMap(-37, MAP_BOUNDS.maxZ);
   context.strokeStyle = "rgba(216,207,172,.72)";
   context.lineWidth = 2;
-  context.strokeRect(campusTop.x, campusTop.y, 74 * scaleX, 79 * scaleZ);
+  context.strokeRect(campusTop.x, campusTop.y, 74 * scaleX, (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ) * scaleZ);
   context.strokeStyle = "#d6c477";
   context.lineWidth = 1;
-  for (let row = 0; row < 2; row += 1) {
-    for (let slot = 0; slot < 5; slot += 1) {
-      const x = WORLD.parkingX - 7 + slot * 3.05;
-      const z = WORLD.parkingZ - 4.7 + row * 8.5;
-      const topLeft = toMap(x - 1.2, z + 1.5);
-      context.strokeRect(topLeft.x, topLeft.y, 2.4 * scaleX, 3 * scaleZ);
-    }
+  for (let slot = 0; slot < PARKING_SLOT_COUNT; slot += 1) {
+    const { x, z } = getParkingSlotPosition(slot);
+    const topLeft = toMap(x - 1.2, z + 1.5);
+    context.strokeRect(topLeft.x, topLeft.y, 2.4 * scaleX, 3 * scaleZ);
   }
   drawWorldRect(WORLD.entryLaneX, WORLD.entryGateZ, 3.6, 1.5, "#9aca74");
   drawWorldRect(WORLD.exitLaneX, WORLD.entryGateZ, 3.6, 1.5, "#d5a36d");
   context.fillStyle = "#c8d2c8";
   context.font = "600 10px 'DM Mono', monospace";
-  const schoolLabel = toMap(0, 48);
+  const schoolLabel = toMap(0, 58.5);
   context.fillText("TÒA NHÀ", schoolLabel.x - 20, schoolLabel.y + 4);
   const parkingLabel = toMap(WORLD.parkingX, WORLD.parkingZ);
   context.fillText("NHÀ XE", parkingLabel.x - 18, parkingLabel.y + 4);
@@ -3215,6 +3392,7 @@ function updateWorldLighting(minutes) {
   for (const light of nightLights) {
     light.intensity = light.userData.nightIntensity * nightStrength;
     light.visible = nightStrength > 0.08;
+    if (light.userData.bulbMaterial) light.userData.bulbMaterial.emissiveIntensity = nightStrength * 2.4;
   }
 
 }
@@ -3229,6 +3407,11 @@ function advanceGameTime(realDelta) {
   let crossedMorning = false;
   for (let step = 0; step < minuteSteps; step += 1) {
     save.gameMinutes = (save.gameMinutes + 1) % GAME_MINUTES_PER_DAY;
+    if (isClassDismissalTime(save.gameMinutes)) {
+      startStudentDeparture(true);
+      if (save.gameMinutes === AFTERNOON_CLASS_END_MINUTE) redirectPendingEntriesAfterClass();
+      spawnTimer = 10.5 + Math.random() * 4.5;
+    }
     if (save.gameMinutes === MORNING_MINUTE) {
       save.gameDay += 1;
       crossedMorning = true;
@@ -3287,7 +3470,7 @@ function updateShiftClock() {
         ? "Sinh viên đang chờ tại làn ra. Xác minh thẻ để kết thúc lượt."
         : total >= SLEEP_START_MINUTE || total < MORNING_MINUTE
           ? "Ca trực đã yên ắng. Về phòng trực nghỉ ngơi để thức dậy lúc 06:00."
-          : "Theo dõi hai làn cổng và giữ cho nhà xe gọn gàng.";
+          : getEntryScheduleMessage(total);
   $("#shift-objective").textContent = target;
   const next = missions.find((mission) => !save.completed[mission.id]);
   $("#shift-next-text").textContent = next
@@ -3321,10 +3504,12 @@ function animate() {
       updateOfficeDoor(delta);
       updateActors(delta);
       updateEmployees(delta);
-      spawnTimer -= delta;
-      if (spawnTimer <= 0) {
-        spawnStudent();
-        spawnTimer = 10.5 + Math.random() * 4.5;
+      if (isStudentEntryWindow(save.gameMinutes)) {
+        spawnTimer -= delta;
+        if (spawnTimer <= 0) {
+          spawnStudent();
+          spawnTimer = 10.5 + Math.random() * 4.5;
+        }
       }
       updateShiftClock();
       updateInteractionUI();
@@ -3447,6 +3632,7 @@ function configureControls() {
 async function loadCharacterAssets() {
   const loader = new GLTFLoader();
   const assets = [
+    ["world", "school", "./assets/models/Truong_Hoc_Chu_U_Bo_Tron_6_Tang.glb"],
     ["character", "guard", "./assets/models/SecurityGuard_GameReady.glb"],
     ["character", "casualMale", "./assets/models/anime_character_male.glb"],
     ["character", "casualFemale", "./assets/models/anime_schoolgirl_rigged.glb"],
@@ -3465,7 +3651,15 @@ async function loadCharacterAssets() {
   }));
   for (const { type, key, gltf } of results) {
     if (!gltf) continue;
-    if (type === "bike") bikeTemplates[key] = gltf.scene;
+    if (type === "world") {
+      if (!gltf.scene.getObjectByName("Main_6Story_Rounded_U_Building")
+        || !gltf.scene.getObjectByName("Main_Entrance_Gate")) {
+        assetWarningCount += 1;
+        console.error("Model trường thiếu khối nhà học hoặc cổng chính; sẽ dùng cảnh trường dự phòng.");
+        continue;
+      }
+      schoolTemplate = gltf.scene;
+    } else if (type === "bike") bikeTemplates[key] = gltf.scene;
     else characterTemplates[key] = gltf;
   }
   if (assetWarningCount) {
@@ -3473,13 +3667,14 @@ async function loadCharacterAssets() {
     loadingError.style.display = "block";
     loadStatus.textContent = "Một số model bị lỗi tải. Bạn vẫn có thể bắt đầu ca trực.";
   } else {
-    loadStatus.textContent = "Khuôn viên, nhân vật và 2 mẫu xe máy đã sẵn sàng.";
+    loadStatus.textContent = "Trường học 6 tầng, khuôn viên, nhân vật và 2 mẫu xe máy đã sẵn sàng.";
   }
 }
 
 async function initialize() {
   configureProfileSetup();
   try {
+    await loadCharacterAssets();
     setupRenderer();
     buildCampus();
     buildPlayerColliders();
@@ -3489,13 +3684,6 @@ async function initialize() {
     updateHud();
     updateShiftClock();
     setCameraMode(false);
-    await loadCharacterAssets();
-    if (playerVisual) {
-      player.remove(playerVisual.root);
-      playerVisual = createCharacterVisual("guard", true);
-      player.add(playerVisual.root);
-      playerGear = playerVisual.gear;
-    }
     rebuildSeatedGuardVisual();
     placeEmployees();
     assetsReady = true;
@@ -3503,9 +3691,9 @@ async function initialize() {
     animate();
   } catch (error) {
     console.error("Không thể khởi tạo game 3D.", error);
-    loadStatus.textContent = "Không khởi tạo được cảnh 3D. Hãy thử tải lại trang.";
+    loadStatus.textContent = `Không khởi tạo được cảnh 3D: ${error instanceof Error ? error.message : String(error)}`;
     startButton.disabled = true;
-    loadingError.textContent = "Cảnh 3D gặp lỗi khởi tạo. Mở Developer Console để xem chi tiết.";
+    loadingError.textContent = "Cảnh 3D gặp lỗi khởi tạo. Hãy xem thông báo lỗi để biết nguyên nhân.";
     loadingError.style.display = "block";
   }
 }
